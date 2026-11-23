@@ -37,6 +37,7 @@ from .sheet_view import SheetPage
 
 
 INFO_MODES = ("image", "document", "sheet", "pdf")       # the modes the Info switch (I, ⓘ) shows a panel for
+WRAP_KEY = "viewer/word_wrap"                            # the text page's word wrap (W), on unless turned off
 
 
 class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
@@ -64,6 +65,7 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
         self.resize(960, 620)
 
         self.view = LineView()
+        self.view.set_wrap(True)                 # word wrap is on until the owner turns it off (W); remembered in the settings
         self.hex = HexView()
         self.image_page = ImagePage()
         self.markdown = MarkdownView()
@@ -129,7 +131,7 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
                            (["Esc"], self._escape), (["F3"], self.close), (["Ctrl+F"], self._focus_find),
                            (["Ctrl+G"], self.ask_goto), (["Ctrl+PgDown"], lambda: self.step(1)),
                            (["Ctrl+PgUp"], lambda: self.step(-1)), (["Shift+Return"], lambda: self.find(forward=False)),
-                           (["I"], self._toggle_info), (["F"], self._toggle_follow),
+                           (["I"], self._toggle_info), (["F"], self._toggle_follow), (["W"], self._toggle_wrap),
                            (["Alt+PgUp"], lambda: self.step_chapter(-1)), (["Alt+PgDown"], lambda: self.step_chapter(1))):
             act = QAction(self)
             act.setShortcuts([QKeySequence(k) for k in keys])
@@ -230,7 +232,7 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
         self.follow.toggled.connect(self.follow_button.setChecked)
         self._pill["sep_tools"] = bar.add_separator()
         self.position = bar.add_label()
-        bar.add_button("settings", "Settings", "View as, encoding, follow", self._popup_settings, icon="settings")
+        bar.add_button("settings", "Settings", "View as, encoding, word wrap, follow", self._popup_settings, icon="settings")
         for page in (self.view, self.hex, self.markdown, self.sheet_page.table.viewport(), view):
             bar.watch(page)
         bar.toggle_on_click(view)                    # on a picture, a click shows the bar and keeps it; again hides it (83A)
@@ -306,6 +308,11 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
                 act.setCheckable(True)
                 act.setChecked(i == self.encoding.currentIndex())
                 act.triggered.connect(lambda _c=False, i=i: self.encoding.setCurrentIndex(i))
+            wrap = menu.addAction("Word Wrap" + chr(9) + "W")        # the key is the window's own action: shown here, not bound twice
+            wrap.setToolTip("Break long lines at the edge of the window (W)")
+            wrap.setCheckable(True)
+            wrap.setChecked(self.view.wrap)
+            wrap.triggered.connect(lambda checked=False: self.set_wrap(bool(checked)))
             follow = menu.addAction("Follow the End of the File")
             follow.setToolTip(self.follow.toolTip())
             follow.setCheckable(True)
@@ -592,6 +599,9 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
     def set_picture_services(self, **services) -> None:
         """The window behind gives its settings, Recycle Bin, Open With and program starter (Delete, E, Open With: 88A, 95B)."""
         self.setup_picture_actions(**services)
+        settings = services.get("settings")
+        if settings is not None:
+            self.view.set_wrap(str(settings.value(WRAP_KEY, "true")).lower() != "false")
 
     def _picture_view(self):
         return self.image_page.view
@@ -616,6 +626,17 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
     def _toggle_follow(self) -> None:
         if self.mode == "text":
             self.follow.setChecked(not self.follow.isChecked())
+
+    def _toggle_wrap(self) -> None:
+        if self.mode == "text":
+            self.set_wrap(not self.view.wrap)
+
+    def set_wrap(self, on: bool) -> None:
+        """Word wrap of the text page on or off, remembered for the next viewer."""
+        self.view.set_wrap(on)
+        if self._picture_settings is not None:
+            self._picture_settings.setValue(WRAP_KEY, "true" if on else "false")
+        self.status.setText("Word wrap on" if on else "Word wrap off")
 
     def _toggle_info(self) -> None:
         if self.mode in INFO_MODES:

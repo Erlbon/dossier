@@ -2,6 +2,19 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-11-23#06 -- Word wrap in the F3 viewer, and easier to find in the notepad
+
+The owner's option A (2026-11-23), for both windows:
+- F3 viewer, text page: Word Wrap is new. It is on by default, W switches it, the gear's menu has it between Encoding and
+  Follow, and the choice is remembered (`viewer/word_wrap`). Long lines break at the window's edge after a space; the scroll bar
+  still counts file lines, while the arrow keys, Page Up/Down and the wheel move one screen row at a time, so a line taller
+  than the window can be read to its end. Selection, vertical selection, clicks, find and Follow work on wrapped rows. Hex mode
+  is unchanged.
+- The text page now uses the exact (fractional) character width. A rounded width made the find highlight and the selection
+  drift from the text along a long line at 175%.
+- F4 notepad (Subject): Word Wrap is also on the View menu now, Alt+Z switches it, it is on by default and remembered
+  (`editor/word_wrap`). Before, it was only in the gear's menu and was off in every new window.
+
 ## 2026-11-23#05 -- Mac and Linux builds go on the release page
 
 - The owner's option B (2026-11-23): a colleague downloads the Mac build from the GitHub release page. The Build workflow

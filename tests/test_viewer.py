@@ -256,7 +256,7 @@ def test_the_viewer_does_not_stop_another_program_truncating_the_file(viewer):
 # selection and copy -----------------------------------------------------------------------------------------
 def cell_pos(win, line, col):
     v = win.view
-    return QPoint(v.gutter() + col * v.cw + 1, (line - v.top) * v.lh + 2)
+    return QPoint(int(v.gutter() + col * v.cw + 1), (line - v.top) * v.lh + 2)
 
 
 def test_normal_selection_copies_text(viewer, app):
