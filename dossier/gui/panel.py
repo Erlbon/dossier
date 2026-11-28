@@ -604,6 +604,13 @@ class _Listing:
             self.done.set()
 
 
+def no_program_message(path: str) -> str:
+    """What the status line says when the system has no program for a file (a Windows PE has almost none)."""
+    name = os.path.basename(path.rstrip("\\/")) or path
+    tip = "Ctrl+PageDown opens it as an archive if it is one" if path.lower().endswith(archives.FOLDER_EXTENSIONS) else "F3 views it"
+    return f"No program is set to open {name}. {tip}."
+
+
 def _is_file(fs: FileSystem, path: str) -> bool:
     try:
         return not fs.stat(path).is_dir
@@ -2371,20 +2378,25 @@ class Panel(QFrame):
         shown = self.model.path
 
         def work() -> None:
+            failed = ""
             try:
                 opens = archives.opens_by_name(path)
                 missing = "" if opens else archives.missing_reader_by_name(path)
             except OSError:
                 opens, missing = False, ""
+            except Exception as e:                                    # anything else killed this thread unseen: Enter then did nothing
+                opens, missing, failed = False, "", f"{os.path.basename(path)} could not be read as an archive: {e}"
 
             def go() -> None:
                 if self.model.path != shown:
                     return                                            # the owner went elsewhere meanwhile
-                if opens:
+                if failed:
+                    self.message.emit(failed)
+                elif opens:
                     self.set_folder(zipfs.archive_root(path))         # an archive opens like a folder
                 elif missing:
                     self.message.emit(missing)                        # say what would open it, then let the system try
-                    QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+                    self._open_with_system(path, quiet=True)
                 else:
                     self._open_file(path, new_tab, archive_checked=True)
             self._dispatch(go)
@@ -2396,13 +2408,19 @@ class Panel(QFrame):
             self.set_folder(zipfs.archive_root(path))                # (no dispatcher: tests without a window) an archive opens like a folder
         elif not archive_checked and not has_scheme(path) and archives.missing_reader_by_name(path):
             self.message.emit(archives.missing_reader_by_name(path))
-            QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+            self._open_with_system(path, quiet=True)
         elif self.file_hook and self.file_hook(path, new_tab):
             return                                            # the window opened it (in the viewer, or in the Windows program)
         elif has_scheme(path):
             self.open_archived.emit(path)                     # the window unpacks it on a thread, then opens it
         else:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+            self._open_with_system(path)
+
+    def _open_with_system(self, path: str, quiet: bool = False) -> None:
+        """Hand a file to the program the system opens it with. Where no program is set (a Windows PE has none for most types) that
+        used to fail without a word; now the status line says so (``quiet``: a message about the file was just shown)."""
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)) and not quiet:
+            self.message.emit(no_program_message(path))
 
     def open_as_archive(self) -> None:
         """Ctrl+PageDown: open the file under the cursor as a folder whatever it is called, when its content is an

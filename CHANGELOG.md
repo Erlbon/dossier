@@ -2,6 +2,18 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-11-28#01 -- Enter on an archive never fails without a word
+
+Found in a Windows PE (the Ianitor rescue stick, 2026-11-28): Enter or a double-click on an `.iso` did nothing at all, while
+Ctrl+PageDown opened it. Enter's path had two ends that said nothing; both now speak in the status line:
+- The check whether a file named like an archive opens as a folder runs on a thread. Only a read error was caught; any other
+  error ended the thread unseen. It now says "<name> could not be read as an archive: <why>".
+- A file handed to the system that has no program for it (a PE has none for most types) failed silently. Now the status line
+  says "No program is set to open <name>.", with "F3 views it", or for an archive name "Ctrl+PageDown opens it as an archive
+  if it is one". This covers the panel's own hand-overs and the window's.
+The cause in the PE itself is not proven yet: the same Enter path opens such an `.iso` on a normal PC, also with the PE's
+missing user folders. The next PE run shows in the status line which of the two it is.
+
 ## 2026-11-23#06 -- Word wrap in the F3 viewer, and easier to find in the notepad
 
 The owner's option A (2026-11-23), for both windows:
