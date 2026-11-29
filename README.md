@@ -1,5 +1,7 @@
 # Dossier
 
+**Screenshots and downloads:** [erlbon.github.io/dossier](https://erlbon.github.io/dossier/)
+
 A dual-pane file manager for Windows (and Linux, from a checkout), for people with servers and a tailnet. Four things no other file commander has together:
 
 - **A plan before every change.** Every copy, move, rename and delete is worked out and shown before it happens; a name that is taken is asked about, file by file; nothing is overwritten that you did not choose.
