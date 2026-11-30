@@ -44,17 +44,24 @@ def test_the_d_is_cut_out_of_the_folder_in_the_tile_colour(app):
     assert d_stem.name() == "#14171f"
 
 
-def test_the_ico_holds_seven_png_images_of_the_right_sizes(app):
+def test_the_ico_holds_seven_images_bitmaps_below_256(app):
+    # every size below 256 a 32-bit bitmap: WinPE's shells draw no PNG icon images (Ianitor's dock, 2026-11-28)
     data = open(appicon.ICO, "rb").read()
     reserved, kind, count = struct.unpack("<HHH", data[:6])
     assert (reserved, kind, count) == (0, 1, len(appicon.SIZES))
     for i, size in enumerate(appicon.SIZES):
         w, h, _c, _r, planes, bits, length, offset = struct.unpack("<BBBBHHII", data[6 + 16 * i:22 + 16 * i])
         assert (w or 256, h or 256) == (size, size) and planes == 1 and bits == 32
-        png = data[offset:offset + length]
-        assert png[:8] == b"\x89PNG\r\n\x1a\n"
-        img = QImage.fromData(png)
-        assert img.width() == size and img.height() == size
+        image = data[offset:offset + length]
+        if size >= 256:
+            assert image[:8] == b"\x89PNG\r\n\x1a\n"
+            img = QImage.fromData(image)
+            assert img.width() == size and img.height() == size
+        else:
+            hsize, width, height, _planes, bpp = struct.unpack("<IiiHH", image[:16])
+            assert (hsize, width, height, bpp) == (40, size, size * 2, 32)
+            assert length == 40 + size * size * 4 + ((size + 31) // 32) * 4 * size
+            assert any(image[40 + 3:40 + size * size * 4:4])     # some pixels are not fully transparent
 
 
 def test_the_generated_files_match_the_master(app, tmp_path):

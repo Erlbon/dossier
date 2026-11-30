@@ -535,6 +535,39 @@ def is_remote_session() -> bool:
         return False
 
 
+def is_winpe() -> bool:
+    """True inside Windows PE (the Ianitor rescue boot). PE runs no shell, so it cannot keep a maximised window clear of a
+    floating top bar on its own; the window reads this to clamp its own maximised size (Ianitor, 2026-11-29)."""
+    if not IS_WINDOWS:
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\MiniNT"):
+            return True
+    except OSError:
+        return False
+
+
+def work_area() -> Optional[tuple]:
+    """The desktop work area ``(left, top, right, bottom)`` the system reserves for maximised windows, or None off Windows
+    / on failure. In Windows PE, Ianitor sets this with SPI_SETWORKAREA to keep its top bar and dock clear, but Qt sizes a
+    maximised window from the monitor, not this, so a window reads it to clamp itself (Ianitor, 2026-11-29)."""
+    if not IS_WINDOWS:
+        return None
+    import ctypes
+
+    class RECT(ctypes.Structure):
+        _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long), ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+    try:
+        rect = RECT()
+        if ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rect), 0):   # SPI_GETWORKAREA
+            return (rect.left, rect.top, rect.right, rect.bottom)
+    except (AttributeError, OSError):
+        pass
+    return None
+
+
 def set_blur_behind(hwnd: int, tint: int = 0x01ffffff, kind: str = "acrylic") -> bool:
     """Blur whatever is behind this window (Windows 10 and 11). ``kind`` is ``acrylic`` (the strong frosted blur) or ``plain`` (the older,
     lighter blur-behind). ``tint`` is a colour ``0xAABBGGRR`` laid over the blur: a black one (alpha 0 counts as black) turns the whole
