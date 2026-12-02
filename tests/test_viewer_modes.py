@@ -687,7 +687,7 @@ def test_the_settings_menu_offers_view_as_and_for_text_the_encoding_and_follow(v
     win = viewer([str(p)])
     menu = win._settings_menu()
     names = [a.text() for a in menu.actions() if a.text()]
-    assert names == ["View As", "Encoding", "Follow the End of the File"]
+    assert names == ["View As", "Encoding", "Word Wrap" + chr(9) + "W", "Follow the End of the File"]
     view_as = next(a for a in menu.actions() if a.text() == "View As").menu()
     view_as.actions()[1].trigger()                                                        # the second way to see it: hex
     assert win.mode != "text"

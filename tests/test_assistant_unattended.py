@@ -68,17 +68,16 @@ def test_a_permanent_delete_still_needs_the_owners_run(home):
     assert (allowed / "a.txt").exists() and pid in ctx.plans             # nothing done; the plan can still go to the window
 
 
-def test_a_delete_to_the_recycle_bin_runs(home, monkeypatch):
+def test_a_delete_to_the_recycle_bin_runs(home, monkeypatch, recycle_bin):
     from dossier.core import ops
     tmp, allowed = home
     put(allowed / "a.txt")
-    binned = []
-    monkeypatch.setattr(ops, "default_trash", lambda path: (binned.append(path), os.remove(path)))
     monkeypatch.setattr(ops, "_no_bin", lambda path: False)
     ctx = unattended(allowed)
     pid = tools.call(ctx, "plan_delete", {"paths": [str(allowed / "a.txt")]})["plan_id"]
     out = tools.call(ctx, "commit_plan", {"plan_id": pid, "wait_seconds": 20})
     assert out["status"] == "done" and not (allowed / "a.txt").exists()
+    assert [os.path.basename(p) for p in recycle_bin.trashed] == ["a.txt"]      # the fake bin of conftest, never the real one
 
 
 def test_a_folder_listed_no_more_is_refused_at_commit(home):

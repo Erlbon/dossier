@@ -116,12 +116,13 @@ class NotepadWindow(FrostSurface, QMainWindow):
     closed = pyqtSignal(object)
     preview_toggled = pyqtSignal(bool)        # the owner switched the Markdown preview on or off (the window remembers it for Markdown files)
     syntax_toggled = pyqtSignal(bool)         # the owner switched syntax highlighting on or off (remembered for every notepad)
+    wrap_toggled = pyqtSignal(bool)           # the owner switched word wrap on or off (remembered for every notepad)
     _disk_seen = pyqtSignal(str, object)      # (path, (size, mtime_ns) or None): what a thread saw on disk, handed to the window's thread
 
     def __init__(self, doc: Document, dialogs, parent=None, show_replace: bool = False, preview: Optional[bool] = None,
-                 syntax: bool = False) -> None:
+                 syntax: bool = False, wrap: bool = True) -> None:
         """``preview``: whether the Markdown preview starts shown; None means it is shown for a Markdown file and not for any other.
-        ``syntax``: whether syntax highlighting and folding start on (it is opt-in)."""
+        ``syntax``: whether syntax highlighting and folding start on (it is opt-in). ``wrap``: word wrap (on unless turned off)."""
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.dialogs = dialogs
@@ -189,7 +190,8 @@ class NotepadWindow(FrostSurface, QMainWindow):
             self.bar.show_replace()
         self.act_preview.setChecked(preview if preview is not None else self.is_markdown())
         self.act_syntax.setChecked(bool(syntax))
-        self._apply_syntax()                                      # (a switch that stays off sends no signal)
+        self.act_wrap.setChecked(bool(wrap))
+        self._apply_syntax()                                     # (a switch that stays off sends no signal)
 
     # setup -----------------------------------------------------------------------------------------------------
     def _action(self, text: str, keys, slot) -> QAction:
@@ -236,6 +238,7 @@ class NotepadWindow(FrostSurface, QMainWindow):
                                  ("Actual Size", "Ctrl+0", lambda: self.editor.zoomTo(0))):
             v.addAction(self._action(text, keys, slot))
         self._build_settings_menu()
+        v.insertAction(self.act_preview, self.act_wrap)          # Word Wrap is on the View menu as well as the gear's menu
         self._action("Hide the find bar", "Esc", self._escape)
 
     def _build_settings_menu(self) -> None:
@@ -243,8 +246,12 @@ class NotepadWindow(FrostSurface, QMainWindow):
         m = self.settings_menu = QMenu(self)
         self.act_wrap = QAction("Word Wrap", self)
         self.act_wrap.setCheckable(True)
+        self.act_wrap.setShortcut(QKeySequence("Alt+Z"))
+        self.act_wrap.setToolTip("Break long lines at the edge of the window (Alt+Z)")
+        self.addAction(self.act_wrap)                            # the key works with the menus hidden in the floating bar
         self.act_wrap.toggled.connect(lambda on: self.editor.setWrapMode(
             self.editor.WrapMode.WrapWord if on else self.editor.WrapMode.WrapNone))
+        self.act_wrap.toggled.connect(self.wrap_toggled.emit)
         m.addAction(self.act_wrap)
         self.act_space = QAction("Show Spaces and Tabs", self)
         self.act_space.setCheckable(True)
@@ -669,8 +676,10 @@ def new_page(doc: Document, dialogs, settings, show_replace: bool = False) -> No
     own or a tab of ``NotepadTabs``."""
     remembered = str(settings.value("editor/markdown_preview", "")).lower()
     win = NotepadWindow(doc, dialogs, show_replace=show_replace, preview={"true": True, "false": False}.get(remembered),
-                        syntax=str(settings.value("editor/syntax", "false")).lower() == "true")
+                        syntax=str(settings.value("editor/syntax", "false")).lower() == "true",
+                        wrap=str(settings.value("editor/word_wrap", "true")).lower() != "false")
     win.syntax_toggled.connect(lambda on: settings.setValue("editor/syntax", "true" if on else "false"))
+    win.wrap_toggled.connect(lambda on: settings.setValue("editor/word_wrap", "true" if on else "false"))
     win.preview_toggled.connect(lambda on, w=win: settings.setValue("editor/markdown_preview", "true" if on else "false")
                                 if w.is_markdown() else None)
     return win

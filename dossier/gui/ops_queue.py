@@ -246,7 +246,33 @@ class OperationQueueMixin:
                 return choice
 
             options.on_error = on_error
+            options.on_bad_media = self._ask_rescue
+        # Ask When a File Cannot Be Copied off (the default): nobody may be there to answer, so a disk with unreadable areas
+        # makes the job go on as a rescue copy by itself (ExecOptions.rescue_unasked; kept by the owner 2026-12-02)
         return options
+
+    def _ask_rescue(self, op, text: str) -> bool:
+        """A copy met a place the disk cannot read (352B, asked once per job). Called on a worker thread: the question is asked on
+        the window's thread and the worker waits. Yes: that file is copied again as a rescue copy, and so is the rest of the job."""
+        if getattr(self, "_closing", False):
+            return False
+        answer: dict = {}
+        ready = threading.Event()
+
+        def ask() -> None:
+            try:
+                self._red_button(True)
+                name = self.fs.basename(op.src or op.dst)
+                answer["v"] = self.dialogs.ask_rescue(name, text)
+            finally:
+                self._red_button(False)
+                ready.set()
+
+        self.dispatcher(ask)
+        while not ready.wait(0.25):
+            if getattr(self, "_closing", False):
+                return False
+        return bool(answer.get("v", False))
 
     # the log of a big job (copy plan step 4): kept in memory, written only when asked ------------------------------------------------
     def _offer_job_log(self, job: Job, title: str, started: float) -> None:
@@ -290,6 +316,16 @@ class OperationQueueMixin:
             return
         result = job.result
         lost = len(getattr(result, "tags_lost", []) or [])
+        damaged = getattr(result, "damaged", None) or []
+        if damaged:                              # rescue copies with holes: in place, but never taken for whole (351A)
+            text = [f"{self.fs.basename(r.op.src or r.op.dst)}: {r.damage.describe()}" for r in damaged]
+            self.error_log.write(f"{job.label}: {len(damaged)} file{'s' if len(damaged) != 1 else ''} copied with damage",
+                                 chr(10).join(f"{r.op.dst}: {r.damage.describe(most=50)}" for r in damaged))
+            self.dialogs.info("Copied with damage",
+                              f"{len(damaged)} file{'s were' if len(damaged) != 1 else ' was'} copied with damage: the disk could not "
+                              "read all of it, and zeros stand where it could not." + chr(10) * 2 + chr(10).join(text[:10])
+                              + (chr(10) + f"... and {len(damaged) - 10} more (Tools > Operations > Export Log... lists them all)"
+                                 if len(damaged) > 10 else ""))
         if result.failed:
             self.error_log.write(f"{job.label}: {len(result.failed)} of {len(result.results)} steps failed", failed_items(result))
             failed = [r.op.src for r in result.failed]
@@ -304,5 +340,6 @@ class OperationQueueMixin:
             if unmark:
                 self.selection.remove(unmark)
                 self.selection.remove(self._moved_to(result))
-            self._say("Done" if not lost else
-                      f"Done. {lost} item{'s were' if lost != 1 else ' was'} copied without tags: the drive cannot store them")
+            done_text = f"Done; {len(damaged)} copied with damage" if damaged else "Done"
+            self._say(done_text if not lost else
+                      f"{done_text}. {lost} item{'s were' if lost != 1 else ' was'} copied without tags: the drive cannot store them")

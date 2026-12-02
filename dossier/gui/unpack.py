@@ -7,6 +7,7 @@ from PyQt6.QtGui import QDesktopServices
 from ..core import zipfs
 from .background import run_in_background
 from .models import human_size
+from .panel import no_program_message
 
 EXTRACT_CONFIRM = 200 * 1024 * 1024     # a file unpacked from an archive: ask first above this size
 
@@ -15,7 +16,8 @@ class UnpackMixin:
     """Part of ``MainWindow``."""
 
     def _open_with_system(self, local_path: str) -> None:
-        QDesktopServices.openUrl(QUrl.fromLocalFile(local_path))
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(local_path)):
+            self._say(no_program_message(local_path))         # no program for the type (a Windows PE): say so, not nothing
 
     def _unpack_then(self, paths: list, then) -> None:
         """Unpack items of an archive to a temporary folder on a thread (with a box, Cancel and a question first when

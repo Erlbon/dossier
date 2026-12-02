@@ -12,6 +12,7 @@ import uuid
 from typing import Callable, Optional
 
 from . import fastcopy
+from . import rescue as rescue_mod
 from .platform import IS_WINDOWS, has_scheme, longpath
 from .progress import CancelToken, ProgressFn, check
 from .vfs import FileSystem, NotWritable
@@ -155,10 +156,15 @@ def copy_file(
     swap=None,
     tags_lost: Optional[list] = None,
     check_part: Optional[Callable[[str], None]] = None,
-) -> None:
+    rescue=None,
+):
     """Copy one file through a part file beside the target. ``check_part(part)`` runs on the complete part file before it
     takes the target's name (the read-back of Verify): when it raises, the part is removed and an existing target was
-    never touched. A small new local file is the exception: the system copies it straight to its name (``_copy_straight``)."""
+    never touched. A small new local file is the exception: the system copies it straight to its name (``_copy_straight``).
+
+    ``rescue`` (a ``rescue.RescueOptions``) makes it a rescue copy when the source is a plain local file: read past what the disk
+    cannot read, zeros in its place, no system copy, no resume and no Verify (``_copy_rescue``). Returns the ``RescueReport`` then,
+    None for every other copy. A source on a server or in an archive is copied the usual way."""
     check(cancel)
     if not overwrite:
         try:
@@ -173,10 +179,14 @@ def copy_file(
     total = info.size
     part = side_name(dst_fs, dst, PART_SUFFIX)
     done = 0
+    local_src = src_fs.system_copy_path(src) if _plain_local(src_fs, src) else None     # where a bad sector can be asked about
+    if rescue is not None and local_src is not None:
+        return _copy_rescue(src_fs, src, local_src, dst_fs, dst, part, info, rescue, progress, cancel, throttle, overwrite, swap,
+                            tags_lost)
     resumable = total >= RESUME_MIN and part == dst + PART_SUFFIX and _can_resume(src_fs, src, dst_fs, dst)
     if resumable:
         try:
-            _copy_resumable(src_fs, src, dst_fs, part, info, progress, cancel, chunk_size, throttle)
+            _copy_resumable(src_fs, src, dst_fs, part, info, progress, cancel, chunk_size, throttle, local_src)
         except OSError:
             raise                                      # the part and its note stay: the next try goes on from there
         except BaseException:
@@ -220,7 +230,7 @@ def copy_file(
         with src_fs.open_read(src) as r, dst_fs.open_write(part) as w:
             while True:
                 check(cancel)
-                chunk = r.read(chunk_size)
+                chunk = _read_source(r, chunk_size, local_src, done)
                 if not chunk:
                     break
                 w.write(chunk)
@@ -320,7 +330,7 @@ def _resume_from(src_fs: FileSystem, src: str, dst_fs: FileSystem, part: str, in
 
 
 def _copy_resumable(src_fs: FileSystem, src: str, dst_fs: FileSystem, part: str, info, progress, cancel, chunk_size: int,
-                    throttle) -> None:
+                    throttle, local_src: Optional[str] = None) -> None:
     """Copy a big file into ``part``, going on from an earlier interrupted copy when its part is still there and sound (local disks,
     and SFTP, SCP or FTP servers either way: ``_can_resume``). The system's own copy cannot continue a part, so this is the plain
     loop; it is not slower over a network."""
@@ -349,7 +359,7 @@ def _copy_resumable(src_fs: FileSystem, src: str, dst_fs: FileSystem, part: str,
                 progress(done, info.size)
         while True:
             check(cancel)
-            chunk = r.read(chunk_size)
+            chunk = _read_source(r, chunk_size, local_src, done)
             if not chunk:
                 break
             w.write(chunk)
@@ -358,6 +368,44 @@ def _copy_resumable(src_fs: FileSystem, src: str, dst_fs: FileSystem, part: str,
                 throttle.wait(len(chunk), cancel)
             if progress:
                 progress(done, info.size)
+
+
+def _read_source(r, n: int, local_src: Optional[str], at: int) -> bytes:
+    """One chunk of the original. A read that fails on a local disk is looked at once more, so a bad sector says so (``BadMedia``)
+    instead of Windows' "invalid argument", and the job can offer a rescue copy."""
+    try:
+        return r.read(n)
+    except OSError as e:
+        better = rescue_mod.explain_read_error(e, local_src, at)
+        if better is e:
+            raise
+        raise better from e
+
+
+def _copy_rescue(src_fs: FileSystem, src: str, local_src: str, dst_fs: FileSystem, dst: str, part: str, info, options, progress,
+                 cancel, throttle, overwrite: bool, swap, tags_lost):
+    """A rescue copy into the part file, then into place as any copy (time, permission bits, swap, tags). The file keeps its own
+    name even when parts of it could not be read (351A): the returned report says where."""
+    try:
+        if _plain_local(dst_fs, part):
+            writer = open(longpath(part), "wb")
+        else:
+            writer = dst_fs.open_write(part)
+        with writer as w:
+            report = rescue_mod.rescue_copy(local_src, info.size, w, options=options, progress=progress, cancel=cancel,
+                                            throttle=throttle)
+        if progress and info.size == 0:
+            progress(0, 0)
+        _check_whole(dst_fs.stat(part).size, info.size, src)
+        if _plain_local(dst_fs, dst):
+            copy_mode(local_src, part)
+        _finish(dst_fs, part, dst, info, overwrite, cancel, swap)
+    except BaseException:
+        _drop_part(dst_fs, part)
+        raise
+    _drop_note(dst_fs, part)                           # the note of a normal copy that stopped at the bad sector, if any
+    carry_tags(src_fs, src, dst_fs, dst, tags_lost)
+    return report
 
 
 def resumed_part(dst: str) -> bool:

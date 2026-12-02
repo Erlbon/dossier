@@ -78,6 +78,26 @@ The gaps:
 - Backup mode (`SeBackupPrivilege`) needs an elevated program and is rarely needed for one's own files: leave out unless asked.
 - Permissions: leave out; a home archive wants the target's own permissions.
 
+### Rescue copy (built 2026-12-02, Ianitor decisions 350A, 351A, 352B)
+A gap robocopy shares: one unreadable sector made the whole file fail (after Windows had retried that sector for a minute or more),
+and `CopyFileExW` stalled the same way. Ianitor, the owner's rescue stick, copies data off failing disks with Dossier, so this mattered.
+- `core/rescue.py` reads past bad media in the ddrescue manner: 1 MiB blocks; a failing block in 64 KiB pieces, a failing piece in 4 KiB
+  pieces; a 4 KiB piece that still fails is zeros and its offset is kept; a 64 KiB piece where nothing reads leaves the rest of its block
+  for the second pass; one second pass over the holes. Time limits: 30 s per bad area, 300 s per file (`RescueOptions`), counting only
+  failing reads. Bad media = Windows 23, 27, 30, 1117 or errno EIO.
+- Unbuffered on Windows (`CreateFileW` with `FILE_FLAG_NO_BUFFERING`, `ReadFile` at 4 KiB-aligned offsets into a `VirtualAlloc` buffer;
+  a cached handle when the disk refuses the flag). On Linux and the Mac, `pread`, with `posix_fadvise(DONTNEED)` before a place is tried
+  again. One read the system itself retries cannot be cut short; the limits are checked between reads.
+- `copy_file(..., rescue=RescueOptions())` copies a plain local source this way (no system copy, no resume, no Verify) and returns the
+  `RescueReport`; `OpResult.damage` carries it, the status stays "done", and `Result.damaged` lists them. The file keeps its name (351A).
+- `execute` turns it on by itself (352B): a COPY that fails with bad media asks `ExecOptions.on_bad_media` once per job (several workers
+  wait for the one answer); yes redoes that file and copies the rest of the job as rescue copies; no keeps today's behaviour. Without a
+  question (`on_bad_media` None: the window with Ask on Error off, the command line, the assistant) `rescue_unasked` decides; it is True,
+  as the owner kept it (2026-12-02).
+- Not covered: a move to another drive (the original must never go when the copy is not whole; a cross-drive folder move keeps all its
+  originals when one copy has damage), sources on servers and in archives, and a disk whose file system is gone (that needs a disk imager).
+- Tests: `tests/test_rescue_copy.py`, a fake disk that fails at chosen offsets and a fake clock.
+
 ## How to check it
 
 - A soak test on the real case: copy the Maritime folder from erbo2 to Homeserver3 while pulling the network cable twice and putting

@@ -387,5 +387,19 @@ class Dialogs:
         box.deleteLater()                                      # freed once the answer has been read, not kept by the window for good
         return buttons.get(box.clickedButton(), "skip")
 
+    def ask_rescue(self, name: str, text: str) -> bool:
+        """A copy met a place the disk cannot read: go on as a rescue copy (True) or as before, the file fails (False)."""
+        body = (f"{name}" + chr(10) * 2 + text + chr(10) * 2 +
+                "This disk has unreadable areas. Go on as a rescue copy?" + chr(10) * 2 +
+                "A rescue copy reads past what cannot be read and writes zeros there. Such a file keeps its name and is reported "
+                "as copied with damage. The rest of this job is copied the same way.")
+        box = QMessageBox(QMessageBox.Icon.Warning, "Unreadable areas on the disk", body, parent=self.parent)
+        yes = box.addButton("Rescue Copy", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("No", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(yes)
+        box.exec()
+        box.deleteLater()
+        return box.clickedButton() is yes
+
     def make_progress(self, title: str, on_cancel: Callable[[], None], on_pause: Optional[Callable[[], None]] = None) -> ProgressBox:
         return ProgressBox(self.parent, title, on_cancel, on_pause)
