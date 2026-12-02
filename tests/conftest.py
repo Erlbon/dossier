@@ -6,6 +6,9 @@ fifteen. So after every test the windows and menus that are still there are real
 
 Every test also gets an assistant folder of its own: a window started by a test must never read (or write) the settings, the state and the
 requests of the assistant feature on the computer the tests run on.
+
+Nothing a test deletes "to the Recycle Bin" reaches the real one: it goes to a fake bin under the test's own ``tmp_path``
+(the ``recycle_bin`` fixture).
 """
 import os
 import sys
@@ -16,6 +19,11 @@ import pytest
 # One platform for every run: a single test file run alone used the real desktop (and took the focus) while a full run was offscreen,
 # only because some test module that happened to be collected first set it.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+# Run from a git hook (the pre-push gate), git hands its own repository down in these variables; in a worktree that sent the tests' own
+# scratch repositories (`git -C <tmp> add`) to Dossier's repository instead, and they failed with exit 128 (2026-12-02).
+for _name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY"):
+    os.environ.pop(_name, None)
 
 
 @pytest.fixture(autouse=True)
@@ -103,6 +111,39 @@ def _delete_leftover_windows():
     app.processEvents()
     app.sendPostedEvents(None, core.QEvent.Type.DeferredDelete.value)
     app.processEvents()
+
+
+class FakeRecycleBin:
+    """Stands in for the Recycle Bin: moves each item into a folder of the test's own and remembers where it came from."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        self.trashed: list = []
+
+    def __call__(self, paths) -> None:
+        import shutil
+        for path in [paths] if isinstance(paths, (str, bytes, os.PathLike)) else list(paths):
+            path = os.fsdecode(path)
+            if not os.path.lexists(path):
+                raise OSError(f"File not found: {path}")      # as send2trash does
+            self.folder.mkdir(exist_ok=True)
+            shutil.move(path, str(self.folder / f"{len(self.trashed)}-{os.path.basename(path.rstrip('/' + chr(92)))}"))
+            self.trashed.append(path)
+
+
+@pytest.fixture(autouse=True)
+def recycle_bin(tmp_path, monkeypatch):
+    """No test sends anything to the real Recycle Bin of the computer the tests run on (726 leftovers were found there on
+    27 Nov 2026). ``ops.default_trash`` imports ``send2trash`` when it is called, and most callers hold ``default_trash`` itself
+    (``execute``'s default, ``from ..core.ops import default_trash``), so a patch of ``ops.default_trash`` misses them: the fake bin
+    goes in at ``send2trash.send2trash``, under every caller."""
+    bin_ = FakeRecycleBin(tmp_path / "_recycle_bin")
+    try:
+        import send2trash
+    except ImportError:                          # no send2trash here: default_trash refuses, nothing reaches a bin
+        return bin_
+    monkeypatch.setattr(send2trash, "send2trash", bin_)
+    return bin_
 
 
 @pytest.fixture(autouse=True)

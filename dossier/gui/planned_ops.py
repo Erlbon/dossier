@@ -35,6 +35,9 @@ def result_of(job, failed: int) -> str:
         return "cancelled"
     if job.state is not JobState.DONE:
         return "failed"
+    damaged = len(getattr(job.result, "damaged", None) or [])
+    if damaged:                                   # a rescue copy: in place, but not whole
+        return f"{damaged} copied with damage" + (f", {failed} failed" if failed else "")
     return f"{failed} failed" if failed else "done"
 
 

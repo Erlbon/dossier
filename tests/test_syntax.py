@@ -102,7 +102,7 @@ def test_the_settings_menu_has_the_switches_and_the_view_menu_the_fold_commands(
     view = next(a.menu() for a in win.menuBar().actions() if a.text().replace("&", "") == "View")
     texts = [a.text() for a in view.actions()]
     assert "Fold All Blocks" in texts and "Unfold All Blocks" in texts and "Markdown Preview" in texts
-    assert "Word Wrap" not in texts                                      # a setting, not a view action
+    assert "Word Wrap" in texts                                          # on both menus since 2026-11-23 (the owner's A)
     assert len(win.lang_actions) == 2 + len(languages.LANGUAGES)
 
 

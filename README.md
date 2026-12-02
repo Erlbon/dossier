@@ -1,6 +1,12 @@
 # Dossier
 
-A dual-pane file manager for Windows (and Linux, from a checkout), for people with servers and a tailnet. Four things no other file commander has together:
+**Screenshots and downloads:** [erlbon.github.io/dossier](https://erlbon.github.io/dossier/)
+
+**Download:** [latest release](https://github.com/Erlbon/dossier/releases/latest) for Windows (installer, or one exe to run from anywhere), Linux (x86_64) and macOS (Apple silicon).
+
+**Status:** released since 2026-10-21 and updated often, in use on Windows and macOS; what changed in each release is in [CHANGELOG.md](CHANGELOG.md). The full test suite runs before every push.
+
+A dual-pane file manager for Windows, Linux and macOS, for people with servers and a tailnet. Four things no other file commander has together:
 
 - **A plan before every change.** Every copy, move, rename and delete is worked out and shown before it happens; a name that is taken is asked about, file by file; nothing is overwritten that you did not choose.
 - **Servers and your tailnet as ordinary folders.** SFTP, SCP, WebDAV, FTP, Google Drive and more, and the devices of your Tailscale network on the Home page, with their shared folders.
