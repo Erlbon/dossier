@@ -93,7 +93,7 @@ and `CopyFileExW` stalled the same way. Ianitor, the owner's rescue stick, copie
 - `execute` turns it on by itself (352B): a COPY that fails with bad media asks `ExecOptions.on_bad_media` once per job (several workers
   wait for the one answer); yes redoes that file and copies the rest of the job as rescue copies; no keeps today's behaviour. Without a
   question (`on_bad_media` None: the window with Ask on Error off, the command line, the assistant) `rescue_unasked` decides; it is True,
-  the choice put to the owner.
+  as the owner kept it (2026-12-02).
 - Not covered: a move to another drive (the original must never go when the copy is not whole; a cross-drive folder move keeps all its
   originals when one copy has damage), sources on servers and in archives, and a disk whose file system is gone (that needs a disk imager).
 - Tests: `tests/test_rescue_copy.py`, a fake disk that fails at chosen offsets and a fake clock.

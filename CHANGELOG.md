@@ -23,7 +23,7 @@ of that whole file fail. A copy can now go on as a rescue copy, in the manner of
   "This disk has unreadable areas. Go on as a rescue copy?". Yes copies that file again as a rescue copy, and the rest of the job
   too; No keeps the old behaviour without asking again. The question is asked when Settings > Ask When a File Cannot Be
   Copied is on. When it is off (the default: nobody may be there to answer) the job goes on as a rescue copy by itself
-  (`ExecOptions.rescue_unasked`, an open choice for the owner).
+  (`ExecOptions.rescue_unasked`; the owner kept this default the same day).
 - Python's own read on Windows calls a bad sector "invalid argument"; such a failure on a local disk is read once more through
   the system's call to learn whether it was the disk (`rescue.explain_read_error`).
 
