@@ -20,6 +20,11 @@ import pytest
 # only because some test module that happened to be collected first set it.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+# Run from a git hook (the pre-push gate), git hands its own repository down in these variables; in a worktree that sent the tests' own
+# scratch repositories (`git -C <tmp> add`) to Dossier's repository instead, and they failed with exit 128 (2026-12-02).
+for _name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY"):
+    os.environ.pop(_name, None)
+
 
 @pytest.fixture(autouse=True)
 def _callback_errors_fail_the_test():
