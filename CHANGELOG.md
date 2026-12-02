@@ -2,6 +2,31 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-02#01 -- Rescue copy: a bad sector no longer loses the whole file
+
+The owner's Ianitor decisions 350A, 351A and 352B (2026-12-02). Until now one unreadable sector anywhere in a file made the copy
+of that whole file fail. A copy can now go on as a rescue copy, in the manner of ddrescue (`core/rescue.py`):
+- A block of 1 MiB that the disk cannot read is read again in pieces of 64 KiB, and a failing piece in pieces of 4 KiB. A 4 KiB
+  piece that still fails is written as zeros and its place is kept. After a 64 KiB piece where nothing could be read, the rest
+  of that block is left for later, so a bad area is not hammered. After the file, one second pass tries every hole once more.
+- Two time limits keep a dying disk from being worked to death: 30 s for one bad area, 5 minutes for the bad areas of one file.
+  Healthy blocks are always read; only failing reads count.
+- The source is read past the system's cache (Windows: `FILE_FLAG_NO_BUFFERING` with 4 KiB-aligned reads; elsewhere `pread`,
+  with the failing place dropped from the cache before it is tried again), so a second try really asks the disk.
+- No system copy, no resume and no Verify for a file in rescue mode. Only local sources; a move to another drive is never
+  rescued, and a folder moved to another drive keeps its originals when one of its copies has damage.
+- The file keeps its own name (351A). The report says "copied with damage" and where: "4.0 KB of 4.1 GB could not be read
+  and was written as zeros, at offsets ...". The window shows a "Copied with damage" box, writes the list to the error log, the
+  status line says "Done; 2 copied with damage", the Export Log always offers itself after such a job and lists every place,
+  the planned list's last result says "1 copied with damage", and `dossier copy` prints it and exits with the "partly done" code.
+- Switched on by itself (352B): a normal copy that meets a bad sector (Windows errors 23, 27, 30, 1117; EIO) asks once per job
+  "This disk has unreadable areas. Go on as a rescue copy?". Yes copies that file again as a rescue copy, and the rest of the job
+  too; No keeps the old behaviour without asking again. The question is asked when Settings > Ask When a File Cannot Be
+  Copied is on. When it is off (the default: nobody may be there to answer) the job goes on as a rescue copy by itself
+  (`ExecOptions.rescue_unasked`, an open choice for the owner).
+- Python's own read on Windows calls a bad sector "invalid argument"; such a failure on a local disk is read once more through
+  the system's call to learn whether it was the disk (`rescue.explain_read_error`).
+
 ## 2026-11-28#01 -- Enter on an archive never fails without a word
 
 Found in a Windows PE (the Ianitor rescue stick, 2026-11-28): Enter or a double-click on an `.iso` did nothing at all, while

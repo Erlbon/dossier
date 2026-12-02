@@ -335,12 +335,15 @@ def _run_plan(plan, args, out, fs, verb: str) -> tuple:
     options = ExecOptions(verify=getattr(args, "verify", False), on_item=lambda op, n, count: out.progress(n, count, os.path.basename(op.src or op.dst)))
     result = execute(plan, fs, trasher=default_trash, options=options)
     for r in result.results:
-        _emit(out, {"op": r.op.kind.value, "from": r.op.src, "to": r.op.dst, "status": r.status, "error": r.error}, op_line(r.op) + ("" if r.status == "done" else f"  [{r.status}: {r.error}]"))
+        _emit(out, {"op": r.op.kind.value, "from": r.op.src, "to": r.op.dst, "status": r.status, "error": r.error,
+                         **({"damage": [list(h) for h in r.damage.holes]} if r.damage is not None else {})},
+              op_line(r.op) + ("" if r.status == "done" and r.damage is None else f"  [{r.outcome_text}]"))
     for r in result.failed:
         out.error(f"{r.op.src or r.op.dst}: {r.error}")
-    out.line(f"{verb}: {len(result.done):,} done" + (f", {len(result.failed)} failed" if result.failed else "") + (f", {len(plan.skipped)} skipped" if plan.skipped else ""))
-    return (EXIT_PARTIAL if result.failed or result.cancelled else EXIT_OK,
-            {"done": len(result.done), "failed": len(result.failed), "skipped": list(plan.skipped)})
+    out.line(f"{verb}: {len(result.done):,} done" + (f" ({len(result.damaged)} copied with damage)" if result.damaged else "")
+             + (f", {len(result.failed)} failed" if result.failed else "") + (f", {len(plan.skipped)} skipped" if plan.skipped else ""))
+    return (EXIT_PARTIAL if result.failed or result.cancelled or result.damaged else EXIT_OK,
+            {"done": len(result.done), "failed": len(result.failed), "damaged": len(result.damaged), "skipped": list(plan.skipped)})
 
 
 def cmd_transfer(args, out, fs) -> int:

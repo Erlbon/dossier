@@ -26,6 +26,7 @@ from . import sharing
 from .drives import drive_of, is_network_path, list_drives, on_removable_drive
 from .platform import IS_WINDOWS, SERVER_SCHEMES, has_scheme, is_case_only_change, path_key, strip_longpath
 from .progress import Cancelled, CancelToken, ProgressFn, SpeedLimit, check
+from .rescue import RescueOptions, is_bad_media
 from .transfer import Swap, carry_tags, copy_file, flush_file, move_item as _move_item, verify_copy
 from .undo_log import Step, UndoAction, UndoLog
 from .vfs import Entry, FileSystem, NotWritable, sort_entries, stat_or_none
@@ -683,6 +684,14 @@ class OpResult:
     error: str = ""
     attempts: int = 1      # more than one when a locked file was tried again
     seconds: float = 0.0   # how long the step took, waits for a locked file or the network included (the Export Log shows it)
+    damage: Optional[object] = None   # a rescue copy that could not read all of its original: its RescueReport (status stays "done")
+
+    @property
+    def outcome_text(self) -> str:
+        """The step's result in words, for reports and logs: "copied with damage: 12.0 KB of ..." for a rescue copy with holes."""
+        if self.status == "done" and self.damage is not None:
+            return "copied with damage: " + self.damage.describe(most=50)
+        return self.status + (f": {self.error}" if self.error else "")
 
 
 @dataclass
@@ -692,6 +701,13 @@ class Result:
     aborted: bool = False                          # the user chose to stop after an error: later steps never started
     action: Optional[UndoAction] = None
     tags_lost: list = field(default_factory=list)  # copies whose drive cannot hold the tags of the original
+    rescue: bool = False                           # the job went on as a rescue copy (it met a disk that cannot read some places)
+    rescue_declined: bool = False                  # it met one, and the owner said no to the rescue copy
+
+    @property
+    def damaged(self) -> list:
+        """Files copied with damage: in place under their own names, with zeros where the disk could not be read."""
+        return [r for r in self.results if r.status == "done" and r.damage is not None]
 
     @property
     def retried(self) -> list:
@@ -754,6 +770,10 @@ class ExecOptions:
     on_item: Optional[Callable] = None    # (op, number started, number of steps): which item is being worked on
     on_file_bytes: Optional[Callable] = None   # (op, bytes done, size): a big file's own progress (big files go one at a time)
     on_error: Optional[Callable] = None   # (op, error text) -> "retry" | "skip" | "abort", after the retries ran out
+    rescue: bool = False                  # copy every local file as a rescue copy from the start (core/rescue.py)
+    rescue_options: Optional[RescueOptions] = None   # the time limits of a rescue copy (None: the defaults)
+    on_bad_media: Optional[Callable] = None    # (op, error text) -> True to go on as a rescue copy; asked once per job (352B)
+    rescue_unasked: bool = True           # the answer when nobody is asked (no on_bad_media): go on as a rescue copy
 
 
 SKIP, RETRY, ABORT = "skip", "retry", "abort"
@@ -888,6 +908,11 @@ def execute(
     visible_steps = sum(1 for op in plan.ops if op.kind is not Kind.MKDIR)
     limit = SpeedLimit(opts.limit_bps) if opts.limit_bps else None
     pause = time.sleep if opts.retry_delay else (lambda _s: None)
+    rescue_on = threading.Event()                    # set: local files are copied as rescue copies (asked once per job, 352B)
+    if opts.rescue:
+        rescue_on.set()
+    rescue_answer: list = [None]                     # the owner's answer to "go on as a rescue copy?", once it was asked
+    rescue_opts = opts.rescue_options or RescueOptions()
 
     def safe_trasher(path: str) -> None:
         with trash_lock:
@@ -927,13 +952,16 @@ def execute(
         while True:
             steps: list = []
             attempts += 1
+            rescuing = rescue_on.is_set() and op.kind is Kind.COPY
             try:
+                report = None
                 if op.kind is Kind.FINISH_MOVE:
                     _finish_move(op, indexed, outcomes, fs, flush=flush_moves)
                 else:
-                    _run_op(op, fs, steps, sub, cancel, safe_trasher, limit, opts.native_copy,
-                            sub_verify if opts.verify else False, tags_lost, flush=flush_moves)
-                outcome = OpResult(op, "done", attempts=attempts)
+                    report = _run_op(op, fs, steps, sub, cancel, safe_trasher, limit, opts.native_copy,
+                                     sub_verify if opts.verify and not rescuing else False, tags_lost, flush=flush_moves,
+                                     rescue=rescue_opts if rescuing else None)
+                outcome = OpResult(op, "done", attempts=attempts, damage=report if report is not None and report.damaged else None)
                 done.finish(i, unit)
                 network_down.clear()                 # something worked: the network is back
                 if made_here:
@@ -944,6 +972,16 @@ def execute(
                 outcome = OpResult(op, "cancelled", attempts=attempts)
                 break
             except OSError as e:
+                if not rescuing and op.kind is Kind.COPY and is_bad_media(e) and _can_rescue(fs, op):
+                    with ask_lock:                   # one question per job; a second worker waits for the first answer
+                        if rescue_answer[0] is None and not stop.is_set():
+                            rescue_answer[0] = (bool(opts.on_bad_media(op, str(e))) if opts.on_bad_media is not None
+                                                else opts.rescue_unasked)
+                            if rescue_answer[0]:
+                                rescue_on.set()
+                    if rescue_on.is_set():
+                        done.partial(i, 0)
+                        continue                     # this file again, as a rescue copy; the rest of the job copies that way too
                 if is_network_error(e) and net_tries < opts.network_retries and not network_down.is_set():
                     seconds = network_wait(net_tries, opts.network_wait)
                     if opts.on_wait is not None:
@@ -1018,6 +1056,8 @@ def execute(
         if cancel is not None and cancel.cancelled and len(outcomes) < len(plan.ops):
             result.cancelled = True
         result.aborted = stop.is_set()
+        result.rescue = rescue_on.is_set()
+        result.rescue_declined = rescue_answer[0] is False
         if steps_in_order:
             result.action = UndoAction(plan.title, steps_in_order)
             if undo_log is not None:
@@ -1061,6 +1101,10 @@ def _finish_move(op: Op, indexed: list, outcomes: dict, fs: FileSystem, flush: b
     not_done = [o for i, o in files if i not in outcomes or outcomes[i][0].status != "done"]
     if not_done:
         raise OSError(f"{len(not_done)} of {len(files)} files were not copied, so nothing was removed from {op.src}")
+    damaged = [o for i, o in files if getattr(outcomes[i][0], "damage", None) is not None]
+    if damaged:                                   # a rescue copy is never a reason to remove the only whole-as-can-be original
+        raise OSError(f"{len(damaged)} of {len(files)} files were copied with damage (the disk could not read all of them), "
+                      f"so nothing was removed from {op.src}")
     for _i, o in files:
         if _same_file(fs, o.src, o.dst):
             raise OSError(f"{fs.basename(o.src)} and its copy are the same file (one place by two names), so nothing was removed from {op.src}")
@@ -1089,8 +1133,18 @@ def _finish_move(op: Op, indexed: list, outcomes: dict, fs: FileSystem, flush: b
         raise OSError(f"copied, but {len(stuck)} originals could not be removed: " + "; ".join(stuck[:3]))
 
 
+def _can_rescue(fs: FileSystem, op: Op) -> bool:
+    """Whether a copy can go on as a rescue copy: its original is a plain file on a local disk (the rescue reader reads the disk
+    itself; a server or an archive has no sectors to go round)."""
+    try:
+        return fs.scheme == "" and not has_scheme(op.src) and fs.writable and fs.system_copy_path(op.src) is not None
+    except Exception:   # noqa: BLE001 -- a question about the file system must never stop a copy
+        return False
+
+
 def _run_op(op: Op, fs: FileSystem, steps: list, progress, cancel, trasher: Trasher, throttle=None,
-            native: bool = True, verify=False, tags_lost=None, flush: bool = False) -> None:
+            native: bool = True, verify=False, tags_lost=None, flush: bool = False, rescue=None):
+    """One step. A copy returns what ``copy_file`` returns (a ``RescueReport`` for a rescue copy); every other step None."""
     if op.kind is Kind.MKDIR:
         existing = _stat(fs, op.dst)
         if existing is None:
@@ -1114,8 +1168,8 @@ def _run_op(op: Op, fs: FileSystem, steps: list, progress, cancel, trasher: Tras
     # older file it was to replace stays exactly where it was.
     if op.kind is Kind.COPY:
         check_part = (lambda part: verify_copy(fs, op.src, fs, part, progress=verify, cancel=cancel)) if verify is not False else None
-        copy_file(fs, op.src, fs, op.dst, progress=progress, cancel=cancel, throttle=throttle, native=native,
-                  overwrite=swap is not None, swap=swap, tags_lost=tags_lost, check_part=check_part)
+        return copy_file(fs, op.src, fs, op.dst, progress=progress, cancel=cancel, throttle=throttle, native=native,
+                         overwrite=swap is not None, swap=swap, tags_lost=tags_lost, check_part=check_part, rescue=rescue)
     else:                                     # MOVE or RENAME
         check_part = (lambda part: verify_copy(fs, op.src, fs, part, cancel=cancel)) if verify is not False else None
         renamed = _move_item(fs, op.src, op.dst, op.is_dir, cancel, progress=progress, throttle=throttle, swap=swap,

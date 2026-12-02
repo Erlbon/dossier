@@ -19,7 +19,8 @@ BIG_SECONDS = 60.0              # or when it took this long
 def is_big(result: Result, seconds: float) -> bool:
     # bytes count only when copied: a move on the same drive is a rename, however big the file (a slow move counts by its time)
     copied = sum(r.op.size for r in result.results if r.op.kind is Kind.COPY and not r.op.is_dir)
-    return len(result.results) >= BIG_STEPS or copied >= BIG_BYTES or seconds >= BIG_SECONDS
+    # a job with rescue copies always keeps its log: it is the full list of where each damaged file has its zeros
+    return len(result.results) >= BIG_STEPS or copied >= BIG_BYTES or seconds >= BIG_SECONDS or bool(result.damaged)
 
 
 def _cell(text: str) -> str:
@@ -34,12 +35,12 @@ def markdown(result: Result, title: str, started: float, finished: float) -> str
     stamp = lambda t: datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M:%S")          # noqa: E731
     out = [f"# {_cell(title)}", "",
            f"Started {stamp(started)}, finished {stamp(finished)} ({finished - started:.0f} s). "
-           f"{counts['done']:,} done, {counts['failed']:,} failed, {counts['skipped']:,} skipped, {counts['cancelled']:,} cancelled; "
+           f"{counts['done']:,} done" + (f" ({len(result.damaged):,} copied with damage)" if result.damaged else "") + f", {counts['failed']:,} failed, {counts['skipped']:,} skipped, {counts['cancelled']:,} cancelled; "
            f"{human_size(size)} done.", "",
            "| Path | Size | Result | Retries | Seconds |", "|---|---:|---|---:|---:|"]
     for r in rows:
         path = r.op.dst or r.op.src
-        result_text = r.status + (f": {r.error}" if r.error else "")
+        result_text = r.outcome_text
         out.append(f"| {_cell(path)} | {'' if r.op.is_dir else human_size(r.op.size)} | {_cell(result_text)} | {max(r.attempts - 1, 0)} "
                    f"| {r.seconds:.2f} |")
     return "\n".join(out) + "\n"

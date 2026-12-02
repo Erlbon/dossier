@@ -52,6 +52,15 @@ Shift+F5/F6 put a copy or move on a list to review and launch later, together wi
 - **The table is not sortable** (option A): its row order is the running order (Run All top to bottom, Up/Down), so a header click must never show another order. The one exception to "every header resizable and sortable"; its columns can still be resized.
 - **Shift+F5/F6 add straight to the list** (the marked items, into the other panel's folder) with a short message; no box (option A). The window's **Edit...** opens the Ctrl+F5 box for the selected entry: destination, options, and for a kept copy its rerun rule.
 
+## Rescue copy (the owner, 2026-12-02, Ianitor decisions 350A, 351A, 352B; built in 2026-12-02#01)
+- **350A:** Dossier has a file-level rescue copy (`core/rescue.py`, ddrescue style: 1 MiB, 64 KiB, 4 KiB pieces, zeros for what cannot
+  be read, one second pass, time limits per bad area and per file). A disk whose file system is gone is left to a disk imager.
+- **351A:** a damaged file keeps its own name, zeros in the holes; the holes are in the job's report and the queue says "copied with
+  damage", never "copied" (`OpResult.damage`, `Result.damaged`). A move never removes an original whose copy has damage.
+- **352B:** no command of its own: a copy that meets a bad sector asks once per job "This disk has unreadable areas. Go on as a rescue
+  copy?". With Ask on Error off nobody is asked and the job goes on as a rescue copy (`ExecOptions.rescue_unasked`); whether that
+  default stands is still the owner's to say.
+
 ## Menus (the owner, 2026-11-05, after the menu review)
 Each menu answers one question; a new command goes in the menu whose question it answers, at the end of the group it belongs to, never just at the bottom of Tools.
 - **File**: what can I do to the files under the cursor (open, view, edit, rename, copy, move, new, dates, links, delete, properties).
