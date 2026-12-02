@@ -58,8 +58,8 @@ Shift+F5/F6 put a copy or move on a list to review and launch later, together wi
 - **351A:** a damaged file keeps its own name, zeros in the holes; the holes are in the job's report and the queue says "copied with
   damage", never "copied" (`OpResult.damage`, `Result.damaged`). A move never removes an original whose copy has damage.
 - **352B:** no command of its own: a copy that meets a bad sector asks once per job "This disk has unreadable areas. Go on as a rescue
-  copy?". With Ask on Error off nobody is asked and the job goes on as a rescue copy (`ExecOptions.rescue_unasked`); whether that
-  default stands is still the owner's to say.
+  copy?". With Ask on Error off nobody is asked and the job goes on as a rescue copy (`ExecOptions.rescue_unasked`); the owner kept
+  that default on 2026-12-02 ("Keep as is": on a dying disk a second run may never come).
 
 ## Menus (the owner, 2026-11-05, after the menu review)
 Each menu answers one question; a new command goes in the menu whose question it answers, at the end of the group it belongs to, never just at the bottom of Tools.

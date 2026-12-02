@@ -248,7 +248,7 @@ class OperationQueueMixin:
             options.on_error = on_error
             options.on_bad_media = self._ask_rescue
         # Ask When a File Cannot Be Copied off (the default): nobody may be there to answer, so a disk with unreadable areas
-        # makes the job go on as a rescue copy by itself (ExecOptions.rescue_unasked; an open choice for the owner)
+        # makes the job go on as a rescue copy by itself (ExecOptions.rescue_unasked; kept by the owner 2026-12-02)
         return options
 
     def _ask_rescue(self, op, text: str) -> bool:
