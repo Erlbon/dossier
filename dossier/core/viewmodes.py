@@ -165,8 +165,9 @@ def opens_in_viewer(path: str, choice: str, alternate: bool = False, local: bool
 
 def open_route(path: str, head: Optional[bytes] = None, isdir: Callable = os.path.isdir) -> str:
     """``dossier open <path>``, the command of Windows' general "Open with > Dossier" entry (question 75A): ``view`` for a picture
-    (the picture viewer), ``edit`` for text and Markdown (the notepad), ``window`` for a folder or any other file (the file manager
-    with its folder shown and the cursor on it), so a file is opened, not just shown, wherever Dossier has a window for it."""
+    (the picture viewer), ``edit`` for text and Markdown (the notepad), ``view`` too for a document, a spreadsheet or a PDF (the F3
+    viewer on its own, question 98A), ``window`` for a folder or any other file (the file manager with its folder shown and the cursor
+    on it), so a file is opened, not just shown, wherever Dossier has a window for it."""
     if isdir(path):
         return "window"
     if head is None:
@@ -176,6 +177,8 @@ def open_route(path: str, head: Optional[bytes] = None, isdir: Callable = os.pat
         return "view"
     if mode in ("text", "markdown") or (mode in ("document", "sheet") and text_underneath(path, head)):
         return "edit"
+    if mode in ("document", "sheet", "pdf"):
+        return "view"
     return "window"
 
 

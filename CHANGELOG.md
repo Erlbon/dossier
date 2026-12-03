@@ -2,6 +2,25 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-03#01 -- Dossier registers its own file types (questions 98-105)
+
+The owner's decisions 98A-105A (2026-12-03). In Ianitor's rescue PE a .txt opened in Microsoft Notepad, and the build had to write
+the registry keys by hand. Dossier now writes them itself:
+- `dossier view` takes any file (98A): a picture opens the glass viewer, as before; a document, a spreadsheet, a PDF or any other
+  file opens the F3 viewer window on its own (F4 there starts the notepad on its own). `dossier open` sends documents, spreadsheets
+  and PDFs there too, instead of to the file manager.
+- Three new groups in Open with (99A), each a switch in Settings > Opening Files and an installer tick (off by default):
+  documents (`Dossier.Document`: docx, doc, odt, rtf, epub), spreadsheets (`Dossier.Sheet`: xlsx, xls, ods, csv, tsv, sqlite,
+  sqlite3) and PDF (`Dossier.PDF`). The notepad group gains .ps1 and .inf (100A).
+- `dossier register [group...]` and `dossier unregister` (102A): per user by default, `--machine` for every user, `--default` to
+  make Dossier what a double-click opens where nobody chose (104A: each type's own default, the old one kept as
+  `Dossier.Previous` and put back by `unregister`; a user's own `UserChoice` is never written and wins, and the command names those
+  types). A .csv defaults to the notepad (101A). `--reg-file FILE --root KEY` writes a .reg file for a build to import into an
+  image's loaded SOFTWARE hive; `--exe` names where dossier.exe will sit.
+- Not built, as decided: no registration of its own when Dossier starts in Windows PE (103A), and no "make it the default" switch
+  in Settings or the installer (105A).
+- Turning one group off no longer drops a type another group still offers (.csv) from the program's supported types.
+
 ## 2026-12-02#01 -- Rescue copy: a bad sector no longer loses the whole file
 
 The owner's Ianitor decisions 350A, 351A and 352B (2026-12-02). Until now one unreadable sector anywhere in a file made the copy
