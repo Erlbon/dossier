@@ -104,10 +104,12 @@ def test_the_installer_writes_the_same_keys_and_removes_them():
     import os
     with open(os.path.join(os.path.dirname(__file__), "..", "installer", "dossier.iss"), encoding="utf-8") as f:
         iss = f.read()
-    assert 'Name: "offerpictures"' in iss and 'Name: "offertext"' in iss
+    tasks = {F.PICTURES: "offerpictures", F.TEXTS: "offertext", F.DOCUMENTS: "offerdocuments", F.SHEETS: "offersheets", F.PDFS: "offerpdf"}
+    assert set(tasks) == set(F.GROUPS)
+    assert all(f'Name: "{task}"' in iss for task in tasks.values())
     lines = [x for x in iss.split("[Registry]", 1)[1].split(chr(10) + "[", 1)[0].splitlines() if x.startswith("Root:")]
-    for group, task in ((F.PICTURES, "offerpictures"), (F.TEXTS, "offertext")):
-        mine = [x for x in lines if f"Tasks: {task}" in x]
+    for group, task in tasks.items():
+        mine = [x for x in lines if task in x.split("Tasks:", 1)[1].split()]
         exts = re.findall(r'Subkey: "Software' + re.escape(BS) + 'Classes' + re.escape(BS) + r'(' + r'\.[a-z0-9]+)' + re.escape(BS) +
                           'OpenWithProgids"', chr(10).join(mine))
         assert sorted(exts) == sorted(group.extensions)
@@ -145,7 +147,7 @@ def test_the_switches_exist_only_on_windows(world):
     assert [a.text() for a in off.actions()] == [] and win.assoc_actions == {}
     on = _menu(win)
     texts = [a.text() for a in on.actions() if a.text()]
-    assert texts == [F.PICTURES.label, F.TEXTS.label, "Open Default Apps..."]
+    assert texts == [g.label for g in F.GROUPS] + ["Open Default Apps..."]
 
 
 def test_from_source_the_switches_are_off_with_a_tooltip(world):

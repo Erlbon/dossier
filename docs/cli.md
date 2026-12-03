@@ -136,6 +136,35 @@ to 100 for how much shows through (0 is solid), or both as `frosted:60`. A look 
 dim, dim to solid; a remote desktop session gets solid. Without parameters the look chosen in Settings > Appearance > Picture Viewer Glass
 is used. The same viewer opens from the window with Files > View as Glass.
 
+Any other file (a document, a spreadsheet, a PDF, or any file that is not a picture) opens the F3 viewer window on its own, with every
+file named (question 98A): `dossier view report.docx`. F4 there starts the notepad on its own. `dossier open` sends documents,
+spreadsheets and PDFs there too; a CSV or TSV, which is text underneath, goes to the notepad.
+
+### register, unregister (Windows)
+
+`dossier register [group...]` offers Dossier in Windows' Open with for its file types, as the switches in Settings > Opening Files and
+the installer's ticks do. The groups are `picture` (the glass viewer: jpg, png, gif, webp, bmp, tiff, heic, svg), `text` (the notepad:
+txt, md, log, ini, cfg, json, xml, yaml, csv, ps1, inf), `document` (docx, doc, odt, rtf, epub), `sheet` (xlsx, xls, ods, csv, tsv,
+sqlite) and `pdf`; all of them when none is named. `dossier unregister [group...]` takes away exactly what was written, and puts back the
+default a `--default` replaced.
+
+- `--machine` writes for every user of the PC (`HKEY_LOCAL_MACHINE`, needs an administrator) instead of for you.
+- `--default` also makes Dossier what a double-click opens: it sets each type's own default and keeps the old one beside it
+  (`Dossier.Previous`) for `unregister`. A choice you made yourself with "Always" (Windows' `UserChoice`) still wins and is never
+  touched; the command says which types that is. A .csv defaults to the notepad (it is in two groups).
+- `--exe PATH` is the dossier.exe the keys start (default: this program; from source it must be given).
+- `--reg-file FILE` writes a .reg file (UTF-16, for `reg import`) instead of the registry, for a build to import into an image; it
+  never reads the registry, so it keeps no old default. `--root KEY` is the key that stands for `SOFTWARE` in that file, such as
+  `HKEY_LOCAL_MACHINE\PE_SOFT` for a SOFTWARE hive loaded there (default `HKEY_LOCAL_MACHINE\SOFTWARE` with `--machine`, else
+  `HKEY_CURRENT_USER\Software`).
+
+A rescue PE build, with the image's SOFTWARE hive loaded as `HKLM\PE_SOFT`:
+
+```
+dossier register --machine --default --exe "X:\Program Files\Dossier\dossier.exe" --reg-file dossier-assoc.reg --root HKEY_LOCAL_MACHINE\PE_SOFT
+reg import dossier-assoc.reg
+```
+
 ### quit (also exit and --quit)
 
 `dossier quit` closes every running Dossier of yours: the window with its viewers and notepads, the notepad on its own (`dossier edit`) and

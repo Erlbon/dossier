@@ -141,6 +141,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--quarantine", action="store_true", help="with --fix: move empty files and damaged zips to the quarantine folder instead of renaming")
     p.add_argument("--quarantine-folder", metavar="FOLDER", help="with --quarantine: one folder for everything (default: <drive>:/Temp/Quarantine on each drive)")
     p.add_argument("--dry-run", action="store_true", help="with --fix: show what would be done and do nothing")
+    groups_help = "picture, text, document, sheet, pdf (default: all of them)"
+    p = command("register", "offer Dossier in Windows' Open with for its file types; --default also makes it what a double-click opens "
+                            "where nobody chose (your own Always choice always wins)")
+    p.add_argument("groups", nargs="*", metavar="group", help=groups_help)
+    p.add_argument("--machine", action="store_true", help="for every user of this PC (HKEY_LOCAL_MACHINE; needs an administrator)")
+    p.add_argument("--default", action="store_true", help="also set each type's own default to Dossier, keeping the old one for unregister")
+    p.add_argument("--exe", metavar="PATH", help="the dossier.exe the keys start (default: this program); for a build, where it will sit")
+    p.add_argument("--reg-file", metavar="FILE", help="write a .reg file instead of the registry (a build imports it into an image)")
+    p.add_argument("--root", metavar="KEY", help="with --reg-file: the key that stands for SOFTWARE, such as HKEY_LOCAL_MACHINE\\PE_SOFT "
+                                                 "for a loaded hive (default: HKEY_LOCAL_MACHINE\\SOFTWARE with --machine, else "
+                                                 "HKEY_CURRENT_USER\\Software)")
+    p = command("unregister", "take away what register wrote: the Open with entries, and a default Dossier set (the old one comes back)")
+    p.add_argument("groups", nargs="*", metavar="group", help=groups_help)
+    p.add_argument("--machine", action="store_true", help="the entries for every user (HKEY_LOCAL_MACHINE; needs an administrator)")
     sub.add_parser("mcp", help="run the MCP server for an AI assistant on standard input and output (see docs/assistant.md)",
                    description="Starts the MCP server. The assistant's program starts it and talks to it through the pipes; there is no network "
                                "listener. What an assistant may do is set in Dossier: Settings > Assistant Access.")
@@ -489,9 +503,84 @@ def cmd_check(args, out, fs) -> int:
     return code
 
 
+# register, unregister (questions 102A, 104A) ---------------------------------------------------------------------------------------------
+def _registry_for(args):
+    """The real registry for ``--machine`` or the user; a plain message when this is not Windows."""
+    from ..core import file_associations as F
+    from ..core.platform import IS_WINDOWS
+    if not IS_WINDOWS:
+        raise CliError("the registry is Windows only; --reg-file writes a .reg file on any system")
+    return F.WinRegistry(machine=args.machine)
+
+
+def _registry_failed(e: OSError, machine: bool) -> CliError:
+    if machine and isinstance(e, PermissionError):
+        return CliError("--machine writes for every user, which needs an administrator: run the terminal as administrator", EXIT_PARTIAL)
+    return CliError(f"the registry could not be changed: {getattr(e, 'strerror', None) or e}", EXIT_PARTIAL)
+
+
+def cmd_register(args, out, fs) -> int:
+    from ..core import file_associations as F
+    try:
+        groups = F.groups_named(args.groups)
+    except ValueError as e:
+        raise CliError(str(e))
+    exe = args.exe or F.exe_path()
+    if not exe:
+        raise CliError("run from source there is no dossier.exe of its own to register: name it with --exe")
+    if args.root and not args.reg_file:
+        raise CliError("--root only says where a --reg-file writes")
+    if args.reg_file:
+        reg = F.RegFile(args.root or (F.RegFile.MACHINE if args.machine else F.RegFile.USER))
+        done = F.register(reg, groups, exe, default=args.default, keep_previous=False)
+        try:
+            reg.write(args.reg_file)
+        except OSError as e:
+            raise CliError(f"cannot write {args.reg_file}: {getattr(e, 'strerror', None) or e}")
+        where = f"{args.reg_file} (under {reg.root})"
+    else:
+        reg = _registry_for(args)
+        try:
+            done = F.register(reg, groups, exe, default=args.default, user_choice=F.user_choice_reader() if args.default else None)
+        except OSError as e:
+            raise _registry_failed(e, args.machine)
+        where = "every user of this PC" if args.machine else "you"
+    for group in done.groups:
+        exts = [e for e in group.extensions if not args.default or F.default_group(e) is group]
+        how = "the default for" if args.default else "offered in Open with for"
+        _emit(out, {"group": group.key, "progid": group.progid, "command": F.open_command(group, exe), "default": args.default,
+                    "extensions": list(group.extensions)},
+              f"{group.friendly} ({group.verb}): {how} {' '.join(exts)}")
+        if args.default and len(exts) < len(group.extensions):
+            out.line(f"  also offered for {' '.join(e for e in group.extensions if e not in exts)}")
+    for extension, progid in done.theirs:
+        out.line(f"{extension}: you chose {progid} yourself (Always), so that stays; Dossier is in Open with")
+    out.finish({"command": "register", "groups": [g.key for g in done.groups], "exe": exe, "default": args.default, "for": where,
+                "reg_file": args.reg_file, "chosen_by_user": [e for e, _p in done.theirs]})
+    return EXIT_OK
+
+
+def cmd_unregister(args, out, fs) -> int:
+    from ..core import file_associations as F
+    try:
+        groups = F.groups_named(args.groups)
+    except ValueError as e:
+        raise CliError(str(e))
+    reg = _registry_for(args)
+    try:
+        F.unregister(reg, groups)
+    except OSError as e:
+        raise _registry_failed(e, args.machine)
+    for group in groups:
+        _emit(out, {"group": group.key, "progid": group.progid}, f"{group.friendly}: taken away")
+    out.finish({"command": "unregister", "groups": [g.key for g in groups], "machine": args.machine})
+    return EXIT_OK
+
+
 from .tagging import cmd_tag  # noqa: E402
 from .touch_link import cmd_link, cmd_touch  # noqa: E402
 
 COMMAND_FUNCTIONS = {"mcp": None, "check": cmd_check, "link": cmd_link, "touch": cmd_touch, "tag": cmd_tag, "ls": cmd_ls, "info": cmd_info, "find": cmd_find, "checksum": cmd_checksum, "copy": cmd_transfer, "move": cmd_transfer,
-                     "delete": cmd_delete, "dups": cmd_dups, "compare": cmd_compare}
+                     "delete": cmd_delete, "dups": cmd_dups, "compare": cmd_compare, "register": cmd_register,
+                     "unregister": cmd_unregister}
 assert set(COMMAND_FUNCTIONS) == set(COMMANDS)

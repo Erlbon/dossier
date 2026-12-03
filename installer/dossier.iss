@@ -65,7 +65,10 @@ ChangesEnvironment=yes
 Name: "desktopicon"; Description: "A shortcut on the desktop"; GroupDescription: "Shortcuts:"; Flags: unchecked
 Name: "addtopath"; Description: "Add Dossier to PATH, so ""dossier ls"", ""dossier find"" and the other commands work in any terminal"; GroupDescription: "Command line:"; Flags: unchecked
 Name: "offerpictures"; Description: "Offer Dossier's picture viewer for pictures (jpg, png, gif, webp, bmp, tiff, heic, svg)"; GroupDescription: "Open With:"
-Name: "offertext"; Description: "Offer Dossier's notepad for text files (txt, md, log, ini, cfg, json, xml, yaml, csv)"; GroupDescription: "Open With:"
+Name: "offertext"; Description: "Offer Dossier's notepad for text files (txt, md, log, ini, cfg, json, xml, yaml, csv, ps1, inf)"; GroupDescription: "Open With:"
+Name: "offerdocuments"; Description: "Offer Dossier's document viewer for documents (docx, doc, odt, rtf, epub)"; GroupDescription: "Open With:"; Flags: unchecked
+Name: "offersheets"; Description: "Offer Dossier's spreadsheet viewer for spreadsheets (xlsx, xls, ods, csv, tsv, sqlite)"; GroupDescription: "Open With:"; Flags: unchecked
+Name: "offerpdf"; Description: "Offer Dossier's PDF viewer for PDF files"; GroupDescription: "Open With:"; Flags: unchecked
 
 [Registry]
 ; Dossier in Windows' "Open with" (card 69C), per user (HKCU, no administrator rights): the same keys and values as
@@ -79,10 +82,22 @@ Root: HKCU; Subkey: "Software\Classes\Dossier.Text"; ValueType: string; ValueNam
 Root: HKCU; Subkey: "Software\Classes\Dossier.Text"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "Dossier Notepad"; Tasks: offertext
 Root: HKCU; Subkey: "Software\Classes\Dossier.Text\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"",0"; Tasks: offertext
 Root: HKCU; Subkey: "Software\Classes\Dossier.Text\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"" edit ""%1"""; Tasks: offertext
-; the program's own entry, shared by both groups (the key goes with the uninstall)
-Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Dossier"; Flags: uninsdeletekey; Tasks: offerpictures offertext
-Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"",0"; Tasks: offerpictures offertext
-Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"" open ""%1"""; Tasks: offerpictures offertext
+Root: HKCU; Subkey: "Software\Classes\Dossier.Document"; ValueType: string; ValueName: ""; ValueData: "Dossier Document Viewer"; Flags: uninsdeletekey; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\Dossier.Document"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "Dossier Document Viewer"; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\Dossier.Document\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"",0"; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\Dossier.Document\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"" view ""%1"""; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\Dossier.Sheet"; ValueType: string; ValueName: ""; ValueData: "Dossier Spreadsheet Viewer"; Flags: uninsdeletekey; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Dossier.Sheet"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "Dossier Spreadsheet Viewer"; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Dossier.Sheet\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"",0"; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Dossier.Sheet\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"" view ""%1"""; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Dossier.PDF"; ValueType: string; ValueName: ""; ValueData: "Dossier PDF Viewer"; Flags: uninsdeletekey; Tasks: offerpdf
+Root: HKCU; Subkey: "Software\Classes\Dossier.PDF"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "Dossier PDF Viewer"; Tasks: offerpdf
+Root: HKCU; Subkey: "Software\Classes\Dossier.PDF\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"",0"; Tasks: offerpdf
+Root: HKCU; Subkey: "Software\Classes\Dossier.PDF\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"" view ""%1"""; Tasks: offerpdf
+; the program's own entry, shared by all groups (the key goes with the uninstall)
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Dossier"; Flags: uninsdeletekey; Tasks: offerpictures offertext offerdocuments offersheets offerpdf
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"",0"; Tasks: offerpictures offertext offerdocuments offersheets offerpdf
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dossier.exe"" open ""%1"""; Tasks: offerpictures offertext offerdocuments offersheets offerpdf
 ; pictures: each extension lists the ProgID, and the program lists the type as supported
 Root: HKCU; Subkey: "Software\Classes\.jpg\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Picture"; Flags: uninsdeletevalue; Tasks: offerpictures
 Root: HKCU; Subkey: "Software\Classes\.jpeg\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Picture"; Flags: uninsdeletevalue; Tasks: offerpictures
@@ -115,6 +130,8 @@ Root: HKCU; Subkey: "Software\Classes\.xml\OpenWithProgids"; ValueType: none; Va
 Root: HKCU; Subkey: "Software\Classes\.yaml\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Text"; Flags: uninsdeletevalue; Tasks: offertext
 Root: HKCU; Subkey: "Software\Classes\.yml\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Text"; Flags: uninsdeletevalue; Tasks: offertext
 Root: HKCU; Subkey: "Software\Classes\.csv\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Text"; Flags: uninsdeletevalue; Tasks: offertext
+Root: HKCU; Subkey: "Software\Classes\.ps1\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Text"; Flags: uninsdeletevalue; Tasks: offertext
+Root: HKCU; Subkey: "Software\Classes\.inf\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Text"; Flags: uninsdeletevalue; Tasks: offertext
 Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".txt"; Tasks: offertext
 Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".md"; Tasks: offertext
 Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".log"; Tasks: offertext
@@ -125,6 +142,37 @@ Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; 
 Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".yaml"; Tasks: offertext
 Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".yml"; Tasks: offertext
 Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".csv"; Tasks: offertext
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".ps1"; Tasks: offertext
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".inf"; Tasks: offertext
+; documents
+Root: HKCU; Subkey: "Software\Classes\.docx\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Document"; Flags: uninsdeletevalue; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\.doc\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Document"; Flags: uninsdeletevalue; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\.odt\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Document"; Flags: uninsdeletevalue; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\.rtf\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Document"; Flags: uninsdeletevalue; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\.epub\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Document"; Flags: uninsdeletevalue; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".docx"; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".doc"; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".odt"; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".rtf"; Tasks: offerdocuments
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".epub"; Tasks: offerdocuments
+; spreadsheets
+Root: HKCU; Subkey: "Software\Classes\.xlsx\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Sheet"; Flags: uninsdeletevalue; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\.xls\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Sheet"; Flags: uninsdeletevalue; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\.ods\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Sheet"; Flags: uninsdeletevalue; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\.csv\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Sheet"; Flags: uninsdeletevalue; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\.tsv\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Sheet"; Flags: uninsdeletevalue; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\.sqlite\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Sheet"; Flags: uninsdeletevalue; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\.sqlite3\OpenWithProgids"; ValueType: none; ValueName: "Dossier.Sheet"; Flags: uninsdeletevalue; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".xlsx"; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".xls"; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".ods"; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".csv"; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".tsv"; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".sqlite"; Tasks: offersheets
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".sqlite3"; Tasks: offersheets
+; PDF
+Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: none; ValueName: "Dossier.PDF"; Flags: uninsdeletevalue; Tasks: offerpdf
+Root: HKCU; Subkey: "Software\Classes\Applications\dossier.exe\SupportedTypes"; ValueType: none; ValueName: ".pdf"; Tasks: offerpdf
 
 [Files]
 Source: "..\dist\dossier\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

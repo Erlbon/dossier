@@ -61,6 +61,15 @@ Shift+F5/F6 put a copy or move on a list to review and launch later, together wi
   copy?". With Ask on Error off nobody is asked and the job goes on as a rescue copy (`ExecOptions.rescue_unasked`); the owner kept
   that default on 2026-12-02 ("Keep as is": on a dying disk a second run may never come).
 
+## File types in Windows (the owner, 2026-12-03, questions 98-105 all A; built in 2026-12-03#01)
+`core/file_associations.py` is the one list of what Dossier registers; the installer's ticks and Settings > Opening Files follow it (a
+test keeps the installer equal). Five groups: pictures, text (incl. .ps1 .inf), documents, spreadsheets, PDF; the last three open with
+`dossier view`, which takes any file (98A). The switches and ticks only offer. `dossier register [--machine] [--default] [--exe]
+[--reg-file --root]` is the way to make Dossier the default where nobody chose (a rescue PE build, a company image): it sets each
+type's own default, keeps the old one for `unregister`, and never writes `UserChoice` (104A). A .csv defaults to the notepad (101A).
+No self-registration at start in Windows PE (103A) and no "make default" switch in Settings or the installer (105A): do not add them
+without asking.
+
 ## Menus (the owner, 2026-11-05, after the menu review)
 Each menu answers one question; a new command goes in the menu whose question it answers, at the end of the group it belongs to, never just at the bottom of Tools.
 - **File**: what can I do to the files under the cursor (open, view, edit, rename, copy, move, new, dates, links, delete, properties).
