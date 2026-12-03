@@ -100,7 +100,7 @@ def main(argv=None) -> int:
         print("Everything Dossier needs is installed.")
         return 0
     args = routed_open(args)                       # Windows' general Open with > Dossier: open the file by its kind (question 75A)
-    if args[:1] == ["view"]:                      # the picture viewer on its own, without the file manager (dossier view picture.jpg)
+    if args[:1] == ["view"]:                      # the picture viewer, or the F3 viewer for other files, without the file manager (98A)
         from .viewer_app import main as view_main
         return view_main(args[1:])
     if args[:1] == ["edit"]:                      # the notepad on its own (dossier edit notes.txt)

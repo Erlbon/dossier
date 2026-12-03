@@ -1,6 +1,7 @@
 """Settings > Opening Files > Offer Dossier in Open With (card 69C): the window's side of ``core/file_associations.py``.
 
-Two switches (pictures, text files) and "Open Default Apps...". The registry is read and written on a thread, so the window never waits
+One switch per group (pictures, text files, documents, spreadsheets, PDF; questions 98-105) and "Open Default Apps...". The switches
+only offer; making Dossier the default is ``dossier register --default`` (question 105A). The registry is read and written on a thread, so the window never waits
 for it; the ticks show what the registry says (so what the installer's ticks did shows too), refreshed when the menu opens. Windows
 only: nothing is added on the Mac and Linux. Windows asks the user for his own "Always" click, so the last step is his, in Default apps.
 """
