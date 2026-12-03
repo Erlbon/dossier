@@ -60,6 +60,22 @@ def glass_menu(menu: QMenu) -> None:
         menus += [a.menu() for a in m.actions() if a.menu() is not None]
 
 
+# Arrow buttons drawn from the icon set, not from a font (Erlend, 3 Dec 2026, in Windows PE): there "◀ ▶" fell back to
+# the colour emoji font (blue boxes) and "↶ ↷" to a font that draws them as arches with down hooks.
+ARROW_ICONS = {"prev": "chevron-left", "next": "chevron-right", "left": "rotate", "right": "rotate-clockwise"}
+
+
+def _drawn_arrow(button: QPushButton, key: str) -> None:
+    """Give an arrow button its drawn icon instead of its glyph; a set without the icon keeps the glyph."""
+    name = ARROW_ICONS.get(key)
+    if not name or not icon_set.resolve(name):
+        return
+    button.setText("")
+    button.setIcon(icon_set.icon(name, theme.current()["fg"]))
+    button.setIconSize(QSize(24, 24))
+    button.setStyleSheet("padding: 6px 16px;")
+
+
 class FloatingBar(QObject):
     def __init__(self, host: QWidget, view, step: Callable, close: Callable, captioned: bool = False, specs=None) -> None:
         super().__init__(host)
@@ -96,6 +112,7 @@ class FloatingBar(QObject):
             b.setMouseTracking(True)
             if len(glyph) > 2 and glyph != "1:1":
                 b.setStyleSheet("font-size: 16px;")                             # a word, not a symbol
+            _drawn_arrow(b, key)
             b.clicked.connect(lambda _c=False, s=slot: s())
             b.installEventFilter(self)                                   # no click while the bar is still fading in (82A)
             row.addWidget(b)
@@ -141,6 +158,8 @@ class FloatingBar(QObject):
         b.setMouseTracking(True)
         if len(glyph) > 2 and not icon:
             b.setStyleSheet("font-size: 16px;")                                 # a word, not a symbol
+        if not icon:
+            _drawn_arrow(b, key)
         b.clicked.connect(lambda _c=False: slot())
         b.installEventFilter(self)
         self.row.insertWidget(self.row.count() - 1, b)

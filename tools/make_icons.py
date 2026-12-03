@@ -2,8 +2,9 @@
 
     python tools/make_icons.py
 
-An .ico is a small directory followed by one image per size; each image here is a PNG (the form Windows
-Vista and later read), so the file needs nothing but Qt, which the program already uses.
+An .ico is a small directory followed by one image per size. The 256 px image is a PNG; every smaller one is a
+32-bit bitmap (DIB), because WinPE and other stripped-down shells draw no PNG icon images (Ianitor's Cairo dock showed a
+blank icon for the all-PNG file, 2026-11-28). The file needs nothing but Qt, which the program already uses.
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import QBuffer, QIODevice  # noqa: E402
-from PyQt6.QtGui import QGuiApplication  # noqa: E402
+from PyQt6.QtGui import QGuiApplication, QImage  # noqa: E402
 
 from dossier.gui import appicon  # noqa: E402
 
@@ -27,8 +28,21 @@ def png_bytes(size: int) -> bytes:
     return bytes(buf.data())
 
 
+def dib_bytes(size: int) -> bytes:
+    """One icon image as a bitmap: a BITMAPINFOHEADER whose height counts the colour rows and the mask rows, the BGRA
+    rows bottom-up, then the 1-bit AND mask (all zero: the alpha channel does the masking)."""
+    img = appicon.render(size).convertToFormat(QImage.Format.Format_ARGB32)    # little-endian ARGB32 = B, G, R, A bytes
+    ptr = img.constBits()
+    ptr.setsize(img.sizeInBytes())
+    raw, line = bytes(ptr), img.bytesPerLine()
+    colour = b"".join(raw[y * line:y * line + size * 4] for y in reversed(range(size)))
+    mask = bytes(((size + 31) // 32) * 4 * size)
+    header = struct.pack("<IiiHHIIiiII", 40, size, size * 2, 1, 32, 0, len(colour) + len(mask), 0, 0, 0, 0)
+    return header + colour + mask
+
+
 def write_ico(path: str, sizes) -> None:
-    images = [(s, png_bytes(s)) for s in sizes]
+    images = [(s, png_bytes(s) if s >= 256 else dib_bytes(s)) for s in sizes]
     header = struct.pack("<HHH", 0, 1, len(images))
     offset = 6 + 16 * len(images)
     directory, data = b"", b""

@@ -2,6 +2,18 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-03#02 -- Windows PE: drawn arrows in the viewer bar, and a maximised window clear of the bars
+
+Two fixes found on the Ianitor rescue stick (merged from the `ianitor-dossier-winpe` branch):
+- The viewer bar's previous/next and turn buttons are drawn from the icon set, not taken from a font. In Windows PE the
+  glyphs fell back to other fonts: previous/next came out as blue colour-emoji boxes, the turn arrows as arches with
+  down hooks (the owner, 2026-12-03). New icons in the Tabler set's style: `chevron-left`, `chevron-right`, `rotate`,
+  `rotate-clockwise`; a set without them keeps the glyph.
+- A maximised window stays inside the work area in Windows PE (`WinpeMaximizeMixin`, WM_GETMINMAXINFO, with
+  `platform.is_winpe()` and `work_area()`), so it no longer goes under Ianitor's top bar and dock. No effect on normal
+  Windows, Linux or macOS. The program icon's smaller sizes are now 32-bit bitmaps (the 256 px one stays a PNG): WinPE's
+  shells draw no PNG icon images. (Checked in on 2026-11-30 without a build number of its own; this build carries it.)
+
 ## 2026-12-03#01 -- Dossier registers its own file types (questions 98-105)
 
 The owner's decisions 98A-105A (2026-12-03). In Ianitor's rescue PE a .txt opened in Microsoft Notepad, and the build had to write
