@@ -401,3 +401,10 @@ def test_show_colour_labels_sits_in_appearance_and_the_header_menu_not_in_view(w
     assert entry.isCheckable() and not entry.isChecked()
     entry.trigger()
     assert win.label_dots_on() and win.act_label_dots.isChecked() and win.left._name_delegate.dots
+
+
+def test_a_hyphenated_name_is_not_wrapped_at_its_first_hyphen(world):
+    """PE screenshot, 2026-12-05: QTableView wraps by default, so "ianitor-bootfix-20261204-223552.txt" showed as "ianitor-..."."""
+    win, *_ = world
+    for panel in (win.left, win.right):
+        assert not panel.table.wordWrap()
