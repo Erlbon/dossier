@@ -1002,6 +1002,9 @@ class Panel(QFrame):
         self.table.drag_ended.connect(self.refresh)
         self.table.setModel(self.model)
         self.table.setShowGrid(False)
+        # A QTableView wraps text by default: a name broke at its first hyphen and the rest went to a hidden second line, so
+        # "ianitor-bootfix-20261204-223552.txt" showed as "ianitor-..." in a wide column (Erlend, PE screenshot 2026-12-05).
+        self.table.setWordWrap(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

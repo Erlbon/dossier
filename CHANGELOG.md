@@ -2,6 +2,13 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-05#01 -- Names with hyphens show in full in the details list
+
+The details list (a `QTableView`) wrapped its text, which is Qt's default for tables. A name like
+`ianitor-bootfix-20261204-223552.txt` broke after its first hyphen, the rest went onto a hidden second line, and only
+`ianitor-...` showed, even in a wide Name column (the owner, Ianitor PE screenshot, 2026-12-05). Word wrap is now off in
+the table, so a name is cut only where the column really ends. Not PE-only: it hit every system.
+
 ## 2026-12-03#02 -- Windows PE: drawn arrows in the viewer bar, and a maximised window clear of the bars
 
 Two fixes found on the Ianitor rescue stick (merged from the `ianitor-dossier-winpe` branch):
