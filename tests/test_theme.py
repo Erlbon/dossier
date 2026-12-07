@@ -17,7 +17,7 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-@pytest.mark.parametrize("name,t", [("light", theme.LIGHT), ("dark", theme.DARK)])
+@pytest.mark.parametrize("name,t", list(theme.THEMES.items()))
 def test_text_pairs_are_readable(name, t):
     tabs = theme.tab_colors(t)
     pairs = {
@@ -41,7 +41,7 @@ def test_text_pairs_are_readable(name, t):
         assert theme.contrast(a, b) >= 4.5, f"{name}: {what} is only {theme.contrast(a, b):.2f}:1"
 
 
-@pytest.mark.parametrize("t", [theme.LIGHT, theme.DARK])
+@pytest.mark.parametrize("t", list(theme.THEMES.values()))
 def test_the_cursor_row_is_visibly_different_from_the_page(t):
     assert theme.contrast(t["cursor_bg"], t["bg"]) >= 1.3
 
@@ -77,7 +77,7 @@ def test_auto_follows_the_system(app, monkeypatch):
     assert theme.current()["bg"] == theme.LIGHT["bg"]
 
 
-@pytest.mark.parametrize("tokens", [theme.LIGHT, theme.DARK])
+@pytest.mark.parametrize("tokens", list(theme.THEMES.values()))
 def test_tab_text_is_readable_on_both_kinds_of_tab(tokens):
     c = theme.tab_colors(tokens)
     assert theme.contrast(c["active_text"], c["active_fill"]) >= 4.5
@@ -85,7 +85,7 @@ def test_tab_text_is_readable_on_both_kinds_of_tab(tokens):
     assert theme.contrast(c["inactive_text"], c["hover_fill"]) >= 4.5
 
 
-@pytest.mark.parametrize("tokens", [theme.LIGHT, theme.DARK])
+@pytest.mark.parametrize("tokens", list(theme.THEMES.values()))
 def test_the_active_tab_is_the_big_gold_and_the_others_a_dark_gold(tokens):
     c = theme.tab_colors(tokens)
     assert c["active_fill"] == tokens["accent"]
@@ -107,3 +107,89 @@ def test_blue_tabs_gold_and_dark_gold_are_three_different_things(t):
     assert theme.contrast(c["blue_fill"], c["dim_fill"]) >= 1.1 and theme.contrast(c["blue_fill"], c["active_fill"]) >= 1.1
     blue = QColor(c["blue_fill"])
     assert blue.blue() > blue.red() and blue.blue() > blue.green() * 0.95          # it is blue
+
+
+# --- the Metal pair (106A-109A, 2026-12-07) --------------------------------------------------------------------------
+
+def test_metal_light_is_light_and_metal_dark_is_dark():
+    assert not theme.is_dark(theme.METAL_LIGHT) and theme.is_dark(theme.METAL_DARK)
+    assert set(theme.LIGHT_ONES) | set(theme.DARK_ONES) == set(theme.THEMES)
+    assert all(not theme.is_dark(theme.THEMES[k]) for k in theme.LIGHT_ONES)
+    assert all(theme.is_dark(theme.THEMES[k]) for k in theme.DARK_ONES)
+
+
+@pytest.mark.parametrize("key", ["metal-light", "metal-dark"])
+def test_metal_tabs_are_steel_and_grey_metal(key):
+    """108A: the current tab is the steel highlight, the other tabs are shaded grey metal, nothing is gold or blue."""
+    t = theme.THEMES[key]
+    c = theme.tab_colors(t)
+    assert c["active_fill"] == t["accent"]
+    assert c["other_grad"] == t["brush"]["raised"] and c["other_hover_grad"] == t["brush"]["raised_hover"]
+    for top, bottom in (c["other_grad"], c["other_hover_grad"]):
+        assert theme.contrast(c["blue_text"], top) >= 4.5 and theme.contrast(c["blue_text"], bottom) >= 4.5
+    grey = QColor(c["blue_fill"])
+    assert max(grey.red(), grey.green(), grey.blue()) - min(grey.red(), grey.green(), grey.blue()) <= 16   # grey, not blue
+
+
+@pytest.mark.parametrize("key", ["metal-light", "metal-dark"])
+def test_metal_text_reads_on_every_shade_of_its_bars(key):
+    t = theme.THEMES[key]
+    b = t["brush"]
+    for stops in (b["bar"], b["raised"], b["raised_hover"], b["pressed"]):
+        for colour in stops:
+            assert theme.contrast(t["fg"], colour) >= 4.5, f"{key}: text on {colour}"
+
+
+def test_only_the_metal_themes_are_brushed():
+    assert theme.brush(theme.LIGHT) is None and theme.brush(theme.DARK) is None
+    assert theme.brush(theme.METAL_LIGHT) and theme.brush(theme.METAL_DARK)
+
+
+def test_bar_backgrounds(monkeypatch):
+    assert theme.bar_background(theme.LIGHT) == theme.LIGHT["card"]
+    shading = theme.bar_background(theme.METAL_DARK)
+    assert shading.startswith("qlineargradient(") and all(c in shading for c in theme.METAL_DARK["brush"]["bar"])
+    assert theme.shaded(theme.DARK, "bar", "flat") == "flat"
+    monkeypatch.setattr(theme.frost, "active", lambda: True)        # frosted: the bars are clear, the tab row flat
+    assert theme.bar_background(theme.METAL_DARK) == "transparent"
+    assert theme.shaded(theme.METAL_DARK, "bar", "flat") == "flat"
+
+
+def test_css_gradient_runs_from_top_to_bottom():
+    assert theme.css_gradient(("#111111", "#222222")) == \
+        "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0.00 #111111, stop:1.00 #222222)"
+    assert "stop:0.50 #222222" in theme.css_gradient(("#111111", "#222222", "#333333"))
+
+
+def test_follow_system_takes_only_a_theme_of_the_right_kind(app, monkeypatch):
+    """107B: the light submenu holds light themes and the dark one dark themes; anything else falls back to Light or Dark."""
+    monkeypatch.setattr(theme, "system_is_dark", lambda _app: True)
+    mgr = theme.ThemeManager(app, "auto", when_light="metal-dark", when_dark="nonsense")
+    assert mgr.when_light == "light" and mgr.when_dark == "dark"
+    mgr.set_follow(when_dark="metal-dark")
+    assert theme.current_name() == "metal-dark" and theme.current()["bg"] == theme.METAL_DARK["bg"]
+    mgr.set_scheme("light")                                       # a theme picked by name stays, whatever the system does
+    assert theme.current_name() == "light"
+    mgr.set_scheme("metal-light")
+    assert theme.current()["accent"] == theme.METAL_LIGHT["accent"]
+
+
+def test_the_brushed_style_draws_headers_and_buttons(app):
+    """109A: in a Metal theme the column header and a push button are shaded from top to bottom."""
+    from PyQt6.QtWidgets import QPushButton, QTableWidget
+    theme.ThemeManager(app, "metal-dark")
+    table = QTableWidget(2, 2)
+    table.resize(240, 100)
+    button = QPushButton("Copy")
+    button.resize(90, 30)
+    try:
+        header = table.horizontalHeader().grab().toImage()
+        top, bottom = QColor(header.pixel(30, 2)), QColor(header.pixel(30, header.height() - 3))
+        assert top.lightness() > bottom.lightness()
+        picture = button.grab().toImage()
+        top, bottom = QColor(picture.pixel(10, 4)), QColor(picture.pixel(10, picture.height() - 5))
+        assert top.lightness() > bottom.lightness()
+    finally:
+        theme.ThemeManager(app, "light")
+        table.deleteLater()
+        button.deleteLater()

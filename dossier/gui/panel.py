@@ -712,7 +712,11 @@ class PanelTabBar(QTabBar):
                 line = None
                 text = c["active_text"] if self.panel_active else c["dim_text"]
             else:
-                p.fillPath(fill, QColor(c["blue_hover"] if i == self._hover else c["blue_fill"]))
+                grad = c.get("other_hover_grad" if i == self._hover else "other_grad")
+                if grad:                                    # a Metal theme: raised grey metal, like Roda's buttons (108A)
+                    p.fillPath(fill, theme.vertical_gradient(r.top(), r.bottom(), grad))
+                else:
+                    p.fillPath(fill, QColor(c["blue_hover"] if i == self._hover else c["blue_fill"]))
                 line, text = c["blue_line"], c["blue_text"]
             if line is not None:
                 p.setPen(QPen(QColor(line), width))
@@ -1250,7 +1254,7 @@ class Panel(QFrame):
         # The tabs paint themselves (PanelTabBar.paintEvent). This only styles the row they sit in and the + and
         # close buttons, which are small and quiet until the pointer is on them.
         self.tab_row.setStyleSheet(
-            f"#tabrow{{background:{t['card']};}}"
+            f"#tabrow{{background:{theme.shaded(t, 'bar', t['card'])};}}"
             f"QToolButton{{color:{t['fg']};font-weight:{look.weight()};padding:0 8px;border:none;background:transparent;}}"
             f"QTabBar QToolButton{{padding:1px;border-radius:3px;}}"
             f"QTabBar QToolButton:hover{{background:{t['line']};}}")

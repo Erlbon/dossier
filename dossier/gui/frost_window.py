@@ -166,6 +166,9 @@ class FrostMixin(FrostSurface):
                 win.apply_title_backdrop()                              # the editor and viewer windows follow the switch
                 win.update()
         self.tools_bar.restyle()
+        self._shade_bottom_bars()                                       # a Metal theme's shaded bars go clear under the frost
+        for p in (self.left, self.right):
+            p.restyle()                                                 # ... and so does its tab row
         self.menuBar().update()
         self.update()
         return on

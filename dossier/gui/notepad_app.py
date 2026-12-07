@@ -256,7 +256,7 @@ def main(args: list, *, settings_path: Optional[str] = None, show: bool = True,
     app.setOrganizationName("Erlbon")
     app.setWindowIcon(app_icon())
     settings = open_settings(settings_path)
-    manager = ThemeManager(app, str(settings.value("view/scheme", "auto")))
+    manager = ThemeManager.from_settings(app, settings)
     if problem is None:
         def problem(text: str) -> None:
             QMessageBox.warning(None, "Dossier notepad", text)

@@ -2,6 +2,20 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-07#01 -- Metal Light and Metal Dark, the themes from Roda (questions 106-109)
+
+Two new colour themes, made from Roda's themes of the same names (the owner's 106A): Metal Light (brushed aluminium,
+dark text, blued-steel highlight #3C5F86) and Metal Dark (graphite, light text, light steel #8FB4DE).
+- Settings > Appearance > Colour Scheme lists Follow System, Light, Dark, Metal Light and Metal Dark. Two submenus,
+  "When the System Is Light" and "When the System Is Dark", choose which theme Follow System uses in each mode, as in
+  Roda (107B). Unset, they are Light and Dark, so nothing changes for anyone who does not choose.
+- In the Metal themes the current tab and its address field are steel, and the other tabs are raised grey metal (108A).
+- The Metal themes are shaded, not flat (109A): the menu bar, the tools bar, the tab row, the column headers, the
+  buttons, the command row, the function keys and the status line run from light to dark as Roda's bars do. The file
+  lists stay flat. With the frosted background on, the bars go see-through as before.
+- Every text colour in the new themes passes the same contrast test as Light and Dark, on each shade of every bar.
+- The notepad and the picture viewer follow the chosen theme too (`dossier view --scheme metal-dark`).
+
 ## 2026-12-05#01 -- Names with hyphens show in full in the details list
 
 The details list (a `QTableView`) wrapped its text, which is Qt's default for tables. A name like

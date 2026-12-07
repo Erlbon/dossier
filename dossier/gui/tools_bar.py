@@ -20,7 +20,7 @@ from ..core import tools as T
 from ..core import windows_parts
 from ..core.drives import is_network_path
 from ..core.platform import IS_MACOS, IS_WINDOWS, is_full_path
-from . import frost, icon_set, theme
+from . import icon_set, theme
 from .owned_dialog import OwnedDialog
 from .background import run_in_background
 from .bar_grip import BarGrip
@@ -434,7 +434,7 @@ class ToolsBar(QWidget):
         t = theme.current()
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         edge = {"below_menu": f"border-bottom:1px solid {t['line']};", "bottom": f"border-top:1px solid {t['line']};"}.get(self.place, "")
-        self.setStyleSheet(f"#toolsbar{{background:{frost.fill(t['card'])};{edge}}}"
+        self.setStyleSheet(f"#toolsbar{{background:{theme.bar_background(t)};{edge}}}"
                            f"#toolsbar QToolButton{{color:{t['fg']};padding:2px 8px;border:none;border-radius:4px;}}"
                            f"#toolsbar QToolButton:hover{{background:{t['line']};}}"
                            f"#toolsbar QToolButton::menu-indicator{{image:none;}}"

@@ -448,6 +448,49 @@ def test_color_scheme_menu_switches_persists_and_restyles(world):
         again.close()
 
 
+def test_metal_themes_shade_the_bars_and_go_flat_again(world):
+    """106A, 108A, 109A: a Metal theme has a steel address field and brushed bottom bars; Light takes them away again."""
+    win, *_ = world
+    from dossier.gui import theme
+    win.set_scheme("metal-dark")
+    assert theme.current_name() == "metal-dark" and win.scheme_actions["metal-dark"].isChecked()
+    win.left.set_active(True)
+    assert theme.METAL_DARK["accent"] in win.left.bar.styleSheet()            # the steel highlight, not gold
+    for bar in (win.command_row, win.fkeys, win.status_row):
+        assert "qlineargradient" in bar.styleSheet()
+    assert all(b.property("brushed") for b in win._fkey_buttons)              # the function keys are raised buttons
+    assert "qlineargradient" in win.left.tab_row.styleSheet()
+    win.set_scheme("light")
+    for bar in (win.command_row, win.fkeys, win.status_row):
+        assert bar.styleSheet() == ""
+    assert not any(b.property("brushed") for b in win._fkey_buttons)
+    assert "qlineargradient" not in win.left.tab_row.styleSheet()
+
+
+def test_follow_system_uses_the_themes_chosen_for_each_mode(world, monkeypatch):
+    """107B: Follow System's two submenus pick the theme for a light and for a dark system; both are kept."""
+    win, _d, _l, _r, tmp = world
+    from dossier.gui import theme
+    monkeypatch.setattr(theme, "system_is_dark", lambda _app: True)
+    win.set_scheme("auto")
+    win.theme.apply()                                                         # as when the system turns dark
+    assert theme.current_name() == "dark" and win.follow_actions[("dark", "dark")].isChecked()
+    win.set_follow_theme("dark", "metal-dark")
+    assert theme.current_name() == "metal-dark" and win.follow_actions[("dark", "metal-dark")].isChecked()
+    win.set_follow_theme("light", "metal-light")
+    assert theme.current_name() == "metal-dark"                               # the system is still dark
+    monkeypatch.setattr(theme, "system_is_dark", lambda _app: False)
+    win.theme.apply()
+    assert theme.current_name() == "metal-light"
+    win.close()
+    again = MainWindow(settings_path=str(tmp / "s.ini"), dialogs=FakeDialogs())
+    try:
+        assert again.theme.when_light == "metal-light" and again.theme.when_dark == "metal-dark"
+        assert again.follow_actions[("light", "metal-light")].isChecked()
+    finally:
+        again.close()
+
+
 def test_drive_selector_defaults_to_the_dropdown_and_switches_to_the_strip(world):
     win, _d, _l, _r, tmp = world
     for panel in (win.left, win.right):
