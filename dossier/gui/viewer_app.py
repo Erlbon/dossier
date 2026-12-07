@@ -26,7 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("paths", nargs="*", metavar="file", help="a picture (its folder's pictures follow), several pictures, a folder, "
                                                                 "or any other files")
     parser.add_argument("--glass", metavar="LOOK", help="frosted (default), dim, solid, a number 0-100 for how much shows through, or frosted:60")
-    parser.add_argument("--scheme", choices=("auto", "light", "dark", "metal-light", "metal-dark"), help="the colour scheme of the glass and the bar")
+    parser.add_argument("--scheme", choices=("auto", "roda", "light", "dark", "metal-light", "metal-dark"),
+                        help="the colour scheme of the glass and the bar (roda: the theme Roda wears)")
     parser.add_argument("--blur", choices=("snapshot", "acrylic", "plain"), default="snapshot",
                         help="frosted only: snapshot (a blurred picture of the screen, default) or Windows' own blur, acrylic or plain; experimental")
     parser.add_argument("--tint", metavar="RRGGBB", help="frosted only: the colour laid over the blur (default ffffff); experimental")

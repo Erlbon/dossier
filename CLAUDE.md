@@ -75,7 +75,11 @@ without asking.
   from Dossier's own colours, so they are not new here; Roda's Dark (slate and amber) is NOT added: too close to Dossier's Dark.
 - **107B:** Settings > Appearance > Colour Scheme has Follow System, two submenus "When the System Is Light / Dark" (which
   theme Follow System uses; Light and Dark unless chosen; settings `view/scheme_when_light`, `view/scheme_when_dark`), then
-  the four themes by name. The owner asked with it: "Can we make it Roda-aware?" (open, asked 2026-12-07).
+  the four themes by name. The owner asked with it: "Can we make it Roda-aware?"
+- **Follow Roda (the owner, 2026-12-07, "Yes, build Follow Roda"; built in 2026-12-07#02):** a Colour Scheme entry
+  (scheme `roda`) that wears the theme in Roda's `%LOCALAPPDATA%\Roda\settings.json` (`Theme`) and watches the file, so
+  Dossier changes when Roda does. Read only (`core/roda.py`). Glass maps to Dark (frost stays Dossier's switch); no Roda or a
+  theme of the user's own falls back to Follow System. Greyed out where Roda has never run.
 - **108A:** in the Metal pair the current tab and its address field are the steel highlight; the other tabs are raised grey
   metal, not blue. Light and Dark keep gold and blue.
 - **109A:** in the Metal pair the menu bar, tools bar, tab row, column headers, push buttons, command row, function keys and

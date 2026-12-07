@@ -452,6 +452,19 @@ class MenusMixin:
                 follow_group.addAction(act)
                 sub.addAction(act)
                 self.follow_actions[(mode, key)] = act
+        # Follow Roda (the owner, 2026-12-07): wear the theme Roda wears, changing when Roda does. Offered only where Roda
+        # has run; checked again each time the menu opens, so a Roda installed later shows up without a restart.
+        scheme_action("roda", "Follow Roda")
+        scheme_menu.setToolTipsVisible(True)
+
+        def offer_roda() -> None:
+            act = self.scheme_actions["roda"]
+            there = self.theme.roda_available()
+            act.setEnabled(there or self.theme.scheme == "roda")
+            act.setToolTip("Use the same theme as Roda, and change when Roda changes" if there
+                           else "Roda is not on this computer (no Roda settings file for this user)")
+        offer_roda()
+        scheme_menu.aboutToShow.connect(offer_roda)
         scheme_menu.addSeparator()
         for key in theme.THEMES:
             scheme_action(key, theme.NAMES[key])
