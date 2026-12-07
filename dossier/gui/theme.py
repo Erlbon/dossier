@@ -12,10 +12,13 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PyQt6.QtCore import QObject, QRectF, Qt, pyqtSignal
+import os
+
+from PyQt6.QtCore import QFileSystemWatcher, QObject, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QLinearGradient, QPainterPath, QPalette, QPen
 from PyQt6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleOptionMenuItem
 
+from ..core import roda
 from . import frost
 
 LIGHT = {
@@ -59,7 +62,8 @@ THEMES = {"light": LIGHT, "dark": DARK, "metal-light": METAL_LIGHT, "metal-dark"
 NAMES = {"light": "Light", "dark": "Dark", "metal-light": "Metal Light", "metal-dark": "Metal Dark"}
 LIGHT_ONES = ("light", "metal-light")          # what Follow System may use while the system is light (107B)
 DARK_ONES = ("dark", "metal-dark")             # ... and while it is dark
-SCHEMES = ("auto",) + tuple(THEMES)
+SCHEMES = ("auto", "roda") + tuple(THEMES)       # "roda": Follow Roda, Roda's theme (2026-12-07)
+RODA_SETTLE_MS = 250                             # Roda writes its settings file in a few steps: read it once they are done
 
 _current = dict(LIGHT)
 _current_name = "light"
@@ -297,26 +301,36 @@ def follow_dark(name) -> str:
 
 
 class ThemeManager(QObject):
-    """Owns the chosen scheme ("auto" or a theme key), applies it, and follows the system in auto: with ``when_light``
-    while the system is light and ``when_dark`` while it is dark."""
+    """Owns the chosen scheme ("auto", "roda" or a theme key) and applies it. In auto it follows the system: with
+    ``when_light`` while the system is light and ``when_dark`` while it is dark. In "roda" (Follow Roda) it wears the theme
+    named in Roda's settings file and watches that file, so it changes as soon as Roda does; when Roda gives nothing to
+    follow (not installed, or a theme of the user's own) it behaves as auto."""
 
     changed = pyqtSignal()
 
     def __init__(self, app: QApplication, scheme: str = "auto", parent=None, when_light: str = "light",
-                 when_dark: str = "dark") -> None:
+                 when_dark: str = "dark", roda_path: Optional[str] = None) -> None:
         super().__init__(parent)
         self.app = app
         self.scheme = scheme if scheme in SCHEMES else "auto"
         self.when_light = follow_light(when_light)
         self.when_dark = follow_dark(when_dark)
+        self.roda_path = roda_path if roda_path is not None else roda.settings_path()
+        self._roda_watch: Optional[QFileSystemWatcher] = None
+        self._roda_timer = QTimer(self)
+        self._roda_timer.setSingleShot(True)
+        self._roda_timer.setInterval(RODA_SETTLE_MS)
+        self._roda_timer.timeout.connect(self._roda_changed)
         try:
-            app.styleHints().colorSchemeChanged.connect(lambda _s: self.apply() if self.scheme == "auto" else None)
+            app.styleHints().colorSchemeChanged.connect(
+                lambda _s: self.apply() if self.scheme in ("auto", "roda") else None)   # Follow Roda falls back to it
         except AttributeError:
             pass
         from .primary_button import PrimaryButtons       # imported here: that module needs this one
         if getattr(app, "_dossier_primary_buttons", None) is None:        # one filter for the application, however many windows
             app._dossier_primary_buttons = PrimaryButtons(app)
             app.installEventFilter(app._dossier_primary_buttons)
+        self._watch_roda()
         self.apply()
 
     @classmethod
@@ -328,8 +342,13 @@ class ThemeManager(QObject):
                    when_dark=str(settings.value("view/scheme_when_dark", "dark")))
 
     def theme_name(self) -> str:
-        """The theme on screen for the chosen scheme: in auto, the one set for the system's mode now."""
-        if self.scheme != "auto":
+        """The theme on screen for the chosen scheme: in auto, the one set for the system's mode now; in Follow Roda,
+        Roda's theme, or the auto one when Roda gives none."""
+        if self.scheme == "roda":
+            followed = roda.current(self.roda_path)
+            if followed:
+                return followed
+        elif self.scheme != "auto":
             return self.scheme
         return self.when_dark if system_is_dark(self.app) else self.when_light
 
@@ -339,6 +358,40 @@ class ThemeManager(QObject):
     def set_scheme(self, scheme: str) -> None:
         if scheme in SCHEMES and scheme != self.scheme:
             self.scheme = scheme
+            self._watch_roda()
+            self.apply()
+
+    def roda_available(self) -> bool:
+        """True when Roda's settings file is on this computer, so Follow Roda has something to follow."""
+        return roda.installed(self.roda_path)
+
+    # Follow Roda: watch Roda's settings file -------------------------------------------------------------------------
+    def _watch_roda(self) -> None:
+        """Watch Roda's settings file while Follow Roda is chosen, and nothing otherwise. The folder is watched too:
+        a file that is replaced rather than written in place drops out of the watch, and a first start of Roda creates it."""
+        if self.scheme != "roda" or not self.roda_path:
+            if self._roda_watch is not None:
+                self._roda_watch.deleteLater()
+                self._roda_watch = None
+            return
+        if self._roda_watch is None:
+            self._roda_watch = QFileSystemWatcher(self)
+            self._roda_watch.fileChanged.connect(lambda _p: self._roda_timer.start())
+            self._roda_watch.directoryChanged.connect(lambda _p: self._roda_timer.start())
+        self._rewatch()
+
+    def _rewatch(self) -> None:
+        watched = set(self._roda_watch.files()) | set(self._roda_watch.directories())
+        folder = os.path.dirname(self.roda_path)
+        for path in (self.roda_path, folder):
+            if path not in watched and os.path.exists(path):
+                self._roda_watch.addPath(path)
+
+    def _roda_changed(self) -> None:
+        if self.scheme != "roda" or self._roda_watch is None:
+            return
+        self._rewatch()                                 # the file may have been replaced: watch the new one
+        if self.theme_name() != _current_name:
             self.apply()
 
     def set_follow(self, when_light: Optional[str] = None, when_dark: Optional[str] = None) -> None:

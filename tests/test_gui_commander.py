@@ -491,6 +491,36 @@ def test_follow_system_uses_the_themes_chosen_for_each_mode(world, monkeypatch):
         again.close()
 
 
+def test_follow_roda_is_offered_where_roda_is_and_is_kept(world, monkeypatch):
+    """Follow Roda (2026-12-07): greyed out without Roda's settings file, offered once it is there, and kept."""
+    import json
+    win, _d, _l, _r, tmp = world
+    from dossier.core import roda
+    from dossier.gui import theme
+    f = tmp / "Roda" / "settings.json"
+    monkeypatch.setattr(roda, "settings_path", lambda: str(f))       # never the real Roda of the machine running the tests
+    win.theme.roda_path = str(f)
+    act = win.scheme_actions["roda"]
+    menu = next(m for m in act.associatedObjects() if hasattr(m, "aboutToShow"))
+    menu.aboutToShow.emit()
+    assert not act.isEnabled() and "not on this computer" in act.toolTip()
+    f.parent.mkdir()
+    f.write_text(json.dumps({"Theme": "Metal Dark"}))
+    menu.aboutToShow.emit()
+    assert act.isEnabled()
+    win.set_scheme("roda")
+    assert act.isChecked() and theme.current_name() == "metal-dark"
+    win.left.set_active(True)
+    assert theme.METAL_DARK["accent"] in win.left.bar.styleSheet()
+    win.close()
+    again = MainWindow(settings_path=str(tmp / "s.ini"), dialogs=FakeDialogs())
+    try:
+        assert again.theme.scheme == "roda" and again.scheme_actions["roda"].isChecked()
+        assert theme.current_name() == "metal-dark"
+    finally:
+        again.close()
+
+
 def test_drive_selector_defaults_to_the_dropdown_and_switches_to_the_strip(world):
     win, _d, _l, _r, tmp = world
     for panel in (win.left, win.right):

@@ -2,6 +2,16 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-07#02 -- Follow Roda
+
+Settings > Appearance > Colour Scheme > Follow Roda: Dossier wears the theme Roda wears and changes as soon as Roda does,
+without a restart (the owner, 2026-12-07). Dossier reads the `Theme` in Roda's `%LOCALAPPDATA%\Roda\settings.json` and
+watches that file; it never writes it. Roda's Metal Light and Metal Dark, Light and Dark map to Dossier's themes of the
+same names, Roda's Glass to Dark (the frosted background stays Dossier's own switch), and Roda's old names ("Default",
+"Ianitor Light") to Dark and Light. When Roda gives nothing to follow (not on the computer, or a theme of the user's own),
+Follow Roda behaves as Follow System. The entry is greyed out, with a tooltip saying why, where Roda has never run.
+The notepad and the picture viewer follow it too (`dossier view --scheme roda`).
+
 ## 2026-12-07#01 -- Metal Light and Metal Dark, the themes from Roda (questions 106-109)
 
 Two new colour themes, made from Roda's themes of the same names (the owner's 106A): Metal Light (brushed aluminium,
