@@ -412,15 +412,17 @@ def test_menus_view_has_modes_and_notes_while_settings_has_the_choices(commander
     menus["Network"].aboutToShow.emit()
     assert texts("Network")[4:6] == ["Share This Folder...", "Shared Folders of a Computer..."]
     win.set_sharing_allowed(False)
-    # every command is in exactly one place
+    # every command is in exactly one place. The two Follow System submenus (107B) name themes, as Colour Scheme does below
+    # them, but they are other commands (they choose what Follow System uses), so they are counted under their own titles.
     seen = []
+    follow = set(win.follow_actions.values())
 
     def walk(menu):
         for a in menu.actions():
             if a.menu():
                 walk(a.menu())
             elif not a.isSeparator() and a.isEnabled():
-                seen.append(a.text())
+                seen.append(f"{menu.title()}: {a.text()}" if a in follow else a.text())
     for m in menus.values():
         walk(m)
     duplicated = {t for t in seen if seen.count(t) > 1}

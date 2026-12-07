@@ -70,6 +70,17 @@ type's own default, keeps the old one for `unregister`, and never writes `UserCh
 No self-registration at start in Windows PE (103A) and no "make default" switch in Settings or the installer (105A): do not add them
 without asking.
 
+## Themes from Roda (the owner, 2026-12-07, questions 106A, 107B, 108A, 109A; built in 2026-12-07#01)
+- **106A:** Dossier gets Roda's Metal Light and Metal Dark (Roda's colours, its card 1886C). Roda's Light and Glass were made
+  from Dossier's own colours, so they are not new here; Roda's Dark (slate and amber) is NOT added: too close to Dossier's Dark.
+- **107B:** Settings > Appearance > Colour Scheme has Follow System, two submenus "When the System Is Light / Dark" (which
+  theme Follow System uses; Light and Dark unless chosen; settings `view/scheme_when_light`, `view/scheme_when_dark`), then
+  the four themes by name. The owner asked with it: "Can we make it Roda-aware?" (open, asked 2026-12-07).
+- **108A:** in the Metal pair the current tab and its address field are the steel highlight; the other tabs are raised grey
+  metal, not blue. Light and Dark keep gold and blue.
+- **109A:** in the Metal pair the menu bar, tools bar, tab row, column headers, push buttons, command row, function keys and
+  status line are shaded as in Roda (`theme.brush`, `FusionEdges`); file lists stay flat; under the frost the bars go clear.
+
 ## Menus (the owner, 2026-11-05, after the menu review)
 Each menu answers one question; a new command goes in the menu whose question it answers, at the end of the group it belongs to, never just at the bottom of Tools.
 - **File**: what can I do to the files under the cursor (open, view, edit, rename, copy, move, new, dates, links, delete, properties).

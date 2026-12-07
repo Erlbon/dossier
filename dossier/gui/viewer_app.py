@@ -26,7 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("paths", nargs="*", metavar="file", help="a picture (its folder's pictures follow), several pictures, a folder, "
                                                                 "or any other files")
     parser.add_argument("--glass", metavar="LOOK", help="frosted (default), dim, solid, a number 0-100 for how much shows through, or frosted:60")
-    parser.add_argument("--scheme", choices=("auto", "light", "dark"), help="the colour scheme of the glass and the bar")
+    parser.add_argument("--scheme", choices=("auto", "light", "dark", "metal-light", "metal-dark"), help="the colour scheme of the glass and the bar")
     parser.add_argument("--blur", choices=("snapshot", "acrylic", "plain"), default="snapshot",
                         help="frosted only: snapshot (a blurred picture of the screen, default) or Windows' own blur, acrylic or plain; experimental")
     parser.add_argument("--tint", metavar="RRGGBB", help="frosted only: the colour laid over the blur (default ffffff); experimental")
@@ -109,7 +109,7 @@ def main(args: list, *, settings_path: Optional[str] = None, show: bool = True) 
     app.setOrganizationName("Erlbon")
     app.setWindowIcon(app_icon())
     settings = open_settings(settings_path)
-    manager = ThemeManager(app, ns.scheme or str(settings.value("view/scheme", "auto")))
+    manager = ThemeManager.from_settings(app, settings, ns.scheme)
     others = files_for(ns.paths)
     if others:                                       # a document, a spreadsheet, a PDF...: the F3 viewer on its own (question 98A)
         return view_files(app, others, manager, settings, show)

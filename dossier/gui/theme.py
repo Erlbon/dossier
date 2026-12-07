@@ -1,17 +1,19 @@
-"""Light and dark colours, taken from pluteus (``pluteus/static/base.css``): the same tokens, gold
-accent and cool grey surfaces, switchable between Auto (follow the system), Light and Dark.
+"""The colour themes. Light and Dark are taken from pluteus (``pluteus/static/base.css``): the same tokens, gold
+accent and cool grey surfaces. Metal Light and Metal Dark come from Roda's themes of the same names (the owner's 106A,
+2026-12-07): brushed aluminium and graphite with a blued-steel highlight, and shaded bars (109A).
 
-One table of tokens per scheme; a palette is built from it, so the whole window, the lists and
-the folder notes share it. The pairs that matter for reading are checked against the WCAG contrast
-formula in ``tests/test_theme.py``. Nothing here dims a panel: the active panel is shown by its
-address bar only.
+One table of tokens per theme; a palette is built from it, so the whole window, the lists and the folder notes share
+it. Follow System ("auto") uses one theme while the system is light and another while it is dark: Light and Dark
+unless the user picked a Metal one for either (107B). The pairs that matter for reading are checked against the WCAG
+contrast formula in ``tests/test_theme.py``. Nothing here dims a panel: the active panel is shown by its address bar
+only.
 """
 from __future__ import annotations
 
 from typing import Optional
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QPalette, QPen
+from PyQt6.QtCore import QObject, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import QBrush, QColor, QLinearGradient, QPainterPath, QPalette, QPen
 from PyQt6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleOptionMenuItem
 
 from . import frost
@@ -26,14 +28,51 @@ DARK = {
     "accent": "#d4a94f", "accent_fg": "#1a1406", "danger": "#ef7b6f",
     "cursor_bg": "#3b3322", "cursor_fg": "#e6e9f2", "marked": "#d4a94f",
 }
-SCHEMES = ("auto", "light", "dark")
+# The Metal pair, from Roda's themes of the same names (Roda 1886C). "brush" holds the shading of the bars and the
+# raised parts (109A); a theme without it is flat. The marked colour is a deeper blue than the highlight, so marked
+# names still read on the steel cursor row.
+METAL_LIGHT = {
+    "bg": "#f7f8f9", "fg": "#1d2330", "dim": "#5a616c", "line": "#c3c7cd", "card": "#e4e6ea",
+    "accent": "#3c5f86", "accent_fg": "#ffffff", "danger": "#b3382c",
+    "cursor_bg": "#c9d3df", "cursor_fg": "#1d2330", "marked": "#174f8f",
+    "brush": {
+        "bar": ("#e4e6ea", "#d3d6db", "#c3c7cd"),        # menu bar, tab row, bottom bars: Roda's top bar
+        "raised": ("#f2f3f5", "#d3d6db"),               # buttons, column headers, the tabs that are not current
+        "raised_hover": ("#f8f9fa", "#e1e4e8"),
+        "pressed": ("#c9cdd3", "#d3d6db"),
+        "raised_line": "#9aa0a8", "edge": "#8e949c",
+    },
+}
+METAL_DARK = {
+    "bg": "#24282d", "fg": "#e8eaee", "dim": "#a9afb8", "line": "#3a3f46", "card": "#2c3036",
+    "accent": "#8fb4de", "accent_fg": "#14202e", "danger": "#ef7b6f",
+    "cursor_bg": "#3e4d60", "cursor_fg": "#e8eaee", "marked": "#9cc3f0",
+    "brush": {
+        "bar": ("#4a4f57", "#2c3036", "#24282d"),
+        "raised": ("#545a63", "#3a3f46"),
+        "raised_hover": ("#5e646d", "#444a52"),
+        "pressed": ("#2a2e34", "#33373e"),
+        "raised_line": "#636a74", "edge": "#5d636c",
+    },
+}
+THEMES = {"light": LIGHT, "dark": DARK, "metal-light": METAL_LIGHT, "metal-dark": METAL_DARK}
+NAMES = {"light": "Light", "dark": "Dark", "metal-light": "Metal Light", "metal-dark": "Metal Dark"}
+LIGHT_ONES = ("light", "metal-light")          # what Follow System may use while the system is light (107B)
+DARK_ONES = ("dark", "metal-dark")             # ... and while it is dark
+SCHEMES = ("auto",) + tuple(THEMES)
 
 _current = dict(LIGHT)
+_current_name = "light"
 
 
 def current() -> dict:
-    """The tokens of the scheme that is on screen now."""
+    """The tokens of the theme that is on screen now."""
     return _current
+
+
+def current_name() -> str:
+    """The key of the theme on screen now ("light", "metal-dark", ...), never "auto"."""
+    return _current_name
 
 
 def luminance(color: str) -> float:
@@ -61,24 +100,80 @@ def is_dark(t: Optional[dict] = None) -> bool:
     return luminance((t or _current)["bg"]) < 0.3
 
 
+# --- brushed themes (109A) ---------------------------------------------------------------------------------------------
+
+def brush(t: Optional[dict] = None) -> Optional[dict]:
+    """The shading of a brushed theme (the Metal pair), or None for a flat one."""
+    return (t or _current).get("brush")
+
+
+def css_gradient(stops) -> str:
+    """A top-to-bottom style-sheet gradient through ``stops`` (two or three colours)."""
+    n = len(stops) - 1
+    parts = ", ".join(f"stop:{i / n:.2f} {c}" for i, c in enumerate(stops))
+    return f"qlineargradient(x1:0, y1:0, x2:0, y2:1, {parts})"
+
+
+def bar_background(t: Optional[dict] = None) -> str:
+    """The style-sheet background of a bar: nothing while the window is frosted (the frost shows through), the
+    brushed shading in a Metal theme, the card colour otherwise."""
+    t = t or _current
+    if frost.active():
+        return "transparent"
+    b = brush(t)
+    return css_gradient(b["bar"]) if b else t["card"]
+
+
+def shaded(t: Optional[dict], key: str, flat: str) -> str:
+    """The style-sheet background ``flat`` of a part, or its brushed shading ``brush[key]`` in a Metal theme while the
+    window is not frosted."""
+    b = brush(t)
+    return css_gradient(b[key]) if b and not frost.active() else flat
+
+
+def vertical_gradient(top: float, bottom: float, stops) -> QLinearGradient:
+    """A QPainter gradient through ``stops`` from y ``top`` to y ``bottom``."""
+    g = QLinearGradient(0, top, 0, bottom)
+    n = len(stops) - 1
+    for i, c in enumerate(stops):
+        g.setColorAt(i / n, QColor(c))
+    return g
+
+
 def tab_colors(t: Optional[dict] = None) -> dict:
-    """The folder tabs. The current tab and the address field that belongs to it are solid gold in the active
-    panel and a dark gold in the other panel; every tab that is not the current one is blue, in both panels.
-    Every tab has a thin outline. Text colours are chosen for contrast (checked in tests/test_theme.py)."""
+    """The folder tabs. The current tab and the address field that belongs to it are solid highlight colour in the
+    active panel and a darker shade of it in the other panel. In Light and Dark the highlight is gold and every tab that
+    is not the current one is blue; in the Metal pair the highlight is steel and the other tabs are raised grey metal
+    (108A, ``other_grad``). Every tab has a thin outline. Text colours are chosen for contrast (tests/test_theme.py)."""
     t = t or _current
     dark = is_dark(t)
     inactive = mix(t["accent"], t["bg"], 0.30)
-    dim = mix(t["accent"], t["bg"], 0.50 if dark else 0.34)
-    blue = {"fill": "#2f4d77", "line": "#6b90c2", "text": "#e3ecf8", "hover": "#3b5f93"} if dark else            {"fill": "#cfe0f5", "line": "#4b74a8", "text": "#12294a", "hover": "#bcd3ef"}
-    return {
+    amount = 0.50 if dark else 0.34
+    dim = mix(t["accent"], t["bg"], amount)
+    while contrast(t["fg"], dim) < 4.5 and amount > 0.2:      # a light highlight (Metal Dark's steel) needs a darker shade
+        amount -= 0.05
+        dim = mix(t["accent"], t["bg"], amount)
+    b = brush(t)
+    if b:
+        raised, hover = b["raised"], b["raised_hover"]
+        other = {"fill": mix(raised[0], raised[1], 0.5), "line": b["raised_line"], "text": t["fg"],
+                 "hover": mix(hover[0], hover[1], 0.5)}
+    elif dark:
+        other = {"fill": "#2f4d77", "line": "#6b90c2", "text": "#e3ecf8", "hover": "#3b5f93"}
+    else:
+        other = {"fill": "#cfe0f5", "line": "#4b74a8", "text": "#12294a", "hover": "#bcd3ef"}
+    colors = {
         "active_fill": t["accent"], "active_text": t["accent_fg"], "active_line": QColor(t["accent"]).darker(170).name(),
-        "dim_fill": dim, "dim_text": t["fg"] if dark else t["fg"],
+        "dim_fill": dim, "dim_text": t["fg"],
         "inactive_fill": inactive, "inactive_text": t["fg"], "inactive_line": t["accent"],
         "hover_fill": mix(t["accent"], t["bg"], 0.48),
         "frame_line": QColor(t["accent"]).darker(170).name(),
         "inactive_frame_line": mix(t["accent"], t["bg"], 0.72) if dark else QColor(dim).darker(150).name(),
-        "blue_fill": blue["fill"], "blue_line": blue["line"], "blue_text": blue["text"], "blue_hover": blue["hover"],
+        "blue_fill": other["fill"], "blue_line": other["line"], "blue_text": other["text"], "blue_hover": other["hover"],
     }
+    if b:                                   # the painter shades these tabs; the flat fill above stands for them elsewhere
+        colors["other_grad"], colors["other_hover_grad"] = b["raised"], b["raised_hover"]
+    return colors
 
 
 def build_palette(t: dict) -> QPalette:
@@ -106,23 +201,76 @@ def system_is_dark(app: QApplication) -> bool:
 
 class FusionEdges(QProxyStyle):
     """Fusion, with an outline on check boxes and radio buttons: in the light scheme an unchecked box is white on a pale card and
-    Fusion draws no edge there, so it could not be seen at all."""
+    Fusion draws no edge there, so it could not be seen at all. In a brushed theme (the Metal pair) it also shades the menu bar,
+    the column headers and the push buttons, as Roda's bars and buttons are (109A); while the window is frosted the menu bar is
+    left clear instead."""
+
+    def _menu_bar_shading(self, painter, option, widget) -> None:
+        b = brush()
+        height = widget.height() if widget is not None else option.rect.height()
+        painter.fillRect(option.rect, vertical_gradient(0, height, b["bar"]))   # one gradient over the whole bar
 
     def drawControl(self, element, option, painter, widget=None) -> None:
-        if element == QStyle.ControlElement.CE_MenuBarEmptyArea and frost.active():
+        E = QStyle.ControlElement
+        if element == E.CE_MenuBarEmptyArea and frost.active():
             return                                                      # the frosted window shows through the menu bar
-        if element == QStyle.ControlElement.CE_MenuBarItem and frost.active() and not option.state & QStyle.StateFlag.State_Selected:
+        if element == E.CE_MenuBarEmptyArea and brush():
+            self._menu_bar_shading(painter, option, widget)
+            return
+        if element == E.CE_MenuBarItem and (frost.active() or brush()) and not option.state & QStyle.StateFlag.State_Selected:
+            if not frost.active():
+                self._menu_bar_shading(painter, option, widget)
             clear = QStyleOptionMenuItem(option)                         # an idle menu bar entry: its text only, no fill of its own
             for role in (QPalette.ColorRole.Window, QPalette.ColorRole.Button, QPalette.ColorRole.Base):
                 clear.palette.setBrush(role, QBrush(Qt.GlobalColor.transparent))
             super().drawControl(element, clear, painter, widget)
             return
+        if element == E.CE_HeaderSection and brush():
+            b = brush()
+            r = option.rect
+            painter.fillRect(r, vertical_gradient(r.top(), r.bottom() + 1, b["raised"]))
+            painter.setPen(QPen(QColor(b["edge"]), 1))
+            painter.drawLine(r.right(), r.top() + 3, r.right(), r.bottom() - 3)     # the divider between two columns
+            painter.drawLine(r.left(), r.bottom(), r.right(), r.bottom())
+            return
+        if element == E.CE_PushButtonBevel and brush() and self._shaded_button(option, widget):
+            self._raised_button(option, painter, widget)
+            return
         super().drawControl(element, option, painter, widget)
+
+    @staticmethod
+    def _shaded_button(option, widget) -> bool:
+        """Every push button in a brushed theme, except flat ones that did not ask for it (the function keys ask)."""
+        flat = bool(option.features & option.ButtonFeature.Flat) if hasattr(option, "features") else False
+        return not flat or bool(widget is not None and widget.property("brushed"))
+
+    @staticmethod
+    def _raised_button(option, painter, widget) -> None:
+        b = brush()
+        S = QStyle.StateFlag
+        state = option.state
+        if state & (S.State_Sunken | S.State_On):
+            stops = b["pressed"]
+        elif state & S.State_MouseOver and state & S.State_Enabled:
+            stops = b["raised_hover"]
+        else:
+            stops = b["raised"]
+        r = QRectF(option.rect).adjusted(1.5, 1.5, -1.5, -1.5)
+        path = QPainterPath()
+        path.addRoundedRect(r, 3, 3)
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing)
+        painter.fillPath(path, vertical_gradient(r.top(), r.bottom(), stops))
+        default = hasattr(option, "features") and bool(option.features & option.ButtonFeature.DefaultButton)
+        line = _current["accent"] if (default or state & S.State_HasFocus) and state & S.State_Enabled else b["raised_line"]
+        painter.setPen(QPen(QColor(line), 1))
+        painter.drawPath(path)
+        painter.restore()
 
     def drawPrimitive(self, element, option, painter, widget=None) -> None:
         P = QStyle.PrimitiveElement
-        if element == P.PE_PanelMenuBar and frost.active():
-            return                                                      # the frosted window shows through the menu bar
+        if element == P.PE_PanelMenuBar and (frost.active() or brush()):
+            return                                                      # the frost, or the shading, is the menu bar's background
         super().drawPrimitive(element, option, painter, widget)
         if element not in (P.PE_IndicatorCheckBox, P.PE_IndicatorRadioButton):
             return
@@ -138,15 +286,29 @@ class FusionEdges(QProxyStyle):
         painter.restore()
 
 
+def follow_light(name) -> str:
+    """The theme Follow System uses while the system is light: a light theme, Light unless set (107B)."""
+    return name if name in LIGHT_ONES else "light"
+
+
+def follow_dark(name) -> str:
+    """The theme Follow System uses while the system is dark: a dark theme, Dark unless set (107B)."""
+    return name if name in DARK_ONES else "dark"
+
+
 class ThemeManager(QObject):
-    """Owns the chosen scheme (auto, light, dark), applies it, and follows the system in auto."""
+    """Owns the chosen scheme ("auto" or a theme key), applies it, and follows the system in auto: with ``when_light``
+    while the system is light and ``when_dark`` while it is dark."""
 
     changed = pyqtSignal()
 
-    def __init__(self, app: QApplication, scheme: str = "auto", parent=None) -> None:
+    def __init__(self, app: QApplication, scheme: str = "auto", parent=None, when_light: str = "light",
+                 when_dark: str = "dark") -> None:
         super().__init__(parent)
         self.app = app
         self.scheme = scheme if scheme in SCHEMES else "auto"
+        self.when_light = follow_light(when_light)
+        self.when_dark = follow_dark(when_dark)
         try:
             app.styleHints().colorSchemeChanged.connect(lambda _s: self.apply() if self.scheme == "auto" else None)
         except AttributeError:
@@ -157,18 +319,42 @@ class ThemeManager(QObject):
             app.installEventFilter(app._dossier_primary_buttons)
         self.apply()
 
+    @classmethod
+    def from_settings(cls, app: QApplication, settings, scheme: Optional[str] = None, parent=None) -> "ThemeManager":
+        """A manager with the scheme and the two Follow System themes kept in Dossier's settings (``view/scheme``,
+        ``view/scheme_when_light``, ``view/scheme_when_dark``); ``scheme`` overrides the saved one."""
+        return cls(app, scheme or str(settings.value("view/scheme", "auto")), parent=parent,
+                   when_light=str(settings.value("view/scheme_when_light", "light")),
+                   when_dark=str(settings.value("view/scheme_when_dark", "dark")))
+
+    def theme_name(self) -> str:
+        """The theme on screen for the chosen scheme: in auto, the one set for the system's mode now."""
+        if self.scheme != "auto":
+            return self.scheme
+        return self.when_dark if system_is_dark(self.app) else self.when_light
+
     def tokens(self) -> dict:
-        dark = system_is_dark(self.app) if self.scheme == "auto" else self.scheme == "dark"
-        return DARK if dark else LIGHT
+        return THEMES[self.theme_name()]
 
     def set_scheme(self, scheme: str) -> None:
         if scheme in SCHEMES and scheme != self.scheme:
             self.scheme = scheme
             self.apply()
 
+    def set_follow(self, when_light: Optional[str] = None, when_dark: Optional[str] = None) -> None:
+        """Change the theme Follow System uses for a light or a dark system; redraws when that theme is on screen."""
+        before = self.theme_name()
+        if when_light is not None:
+            self.when_light = follow_light(when_light)
+        if when_dark is not None:
+            self.when_dark = follow_dark(when_dark)
+        if self.theme_name() != before:
+            self.apply()
+
     def apply(self) -> None:
-        global _current
-        _current = dict(self.tokens())
+        global _current, _current_name
+        _current_name = self.theme_name()
+        _current = dict(THEMES[_current_name])
         self.app.setStyle(FusionEdges("Fusion"))   # draws from the palette alone, immune to native dark-mode quirks
         self.app.setPalette(build_palette(_current))
         self.changed.emit()

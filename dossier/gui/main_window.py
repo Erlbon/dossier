@@ -104,7 +104,7 @@ from .error_log import ErrorLogMixin
 from .stall_log import StallLogMixin
 from ..core.drive_identity import DriveMemory
 from .unpack import UnpackMixin
-from . import file_clipboard, icon_set, theme
+from . import file_clipboard, frost, icon_set, theme
 from .models import human_size
 from .panel import Panel
 from .qt_bridge import QtDispatcher
@@ -187,7 +187,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self.fs = RouterFileSystem(self.fs, HomeFileSystem(self.home_provider))     # home:// and the disk as one
         icon_set.set_user_dir(os.path.join(os.path.dirname(self.settings.fileName()), "icon-sets"))
         icon_set.use(str(self.settings.value("view/icon_set", icon_set.DEFAULT_SET)))
-        self.theme = ThemeManager(QApplication.instance(), str(self.settings.value("view/scheme", "auto")))
+        self.theme = ThemeManager.from_settings(QApplication.instance(), self.settings)
         # Help > Check for Updates (redactor_common): the daily check's switch lives in its own small file beside dossier.ini, off by default
         self.updates = UpdateController(self, APP_NAME, APP_VERSION, APP_REPO_URL,
                                         os.path.join(os.path.dirname(self.settings.fileName()), "dossier_updates.json"),
@@ -260,7 +260,10 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self.command_row = self._build_command_row()
         box.addWidget(self.command_row)
         box.addWidget(self.fkeys)
-        box.addLayout(status_row)
+        self.status_row = QWidget()                              # a widget, so a Metal theme can shade it as a bar (109A)
+        self.status_row.setLayout(status_row)
+        box.addWidget(self.status_row)
+        self._shade_bottom_bars()
         self.setCentralWidget(central)
         self._build_menus()
         self.apply_file_colors()
@@ -401,6 +404,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         icon_set.clear_cache()
         self._apply_fkey_icons()
         self._style_terminal_button()
+        self._shade_bottom_bars()
         self.tools_bar.restyle()
         self.sidebar.restyle()
         for p in (self.left, self.right):
@@ -671,6 +675,17 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self.settings.setValue("view/scheme", self.theme.scheme)
         self.scheme_actions[self.theme.scheme].setChecked(True)
 
+    def set_follow_theme(self, mode: str, key: str) -> None:
+        """107B: the theme Follow System uses while the system is light (``mode`` "light") or dark ("dark")."""
+        if mode == "light":
+            self.theme.set_follow(when_light=key)
+            chosen = self.theme.when_light
+        else:
+            self.theme.set_follow(when_dark=key)
+            chosen = self.theme.when_dark
+        self.settings.setValue(f"view/scheme_when_{mode}", chosen)
+        self.follow_actions[(mode, chosen)].setChecked(True)
+
     def _say(self, text: str) -> None:
         self.status.setText(text)
 
@@ -714,6 +729,18 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         lay.addWidget(self.cmdline, 1)
         lay.addWidget(self.term_button)
         return row
+
+    def _shade_bottom_bars(self) -> None:
+        """109A: in a Metal theme the command line's row, the function keys and the status line are brushed bars and the
+        function keys raised buttons, as in Roda; in Light and Dark they keep the plain window colour and flat keys."""
+        shaded = theme.brush() is not None and not frost.active()
+        for name, bar in (("commandrow", self.command_row), ("fkeybar", self.fkeys), ("statusrow", self.status_row)):
+            bar.setObjectName(name)
+            bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, shaded)
+            bar.setStyleSheet(f"#{name}{{background:{theme.bar_background()};}}" if shaded else "")
+        for b in self._fkey_buttons:
+            b.setProperty("brushed", shaded)
+            b.update()
 
     def _style_terminal_button(self) -> None:
         self.term_button.setIcon(icon_set.icon("terminal-2", theme.current()["fg"]))

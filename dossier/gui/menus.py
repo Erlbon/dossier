@@ -20,7 +20,7 @@ from redactor_common.gui.command_palette import add_command_palette
 from ..core import fkey_config, second_keys
 from ..core.platform import FILE_MANAGER_NAME
 from ..core.version import APP_NAME, APP_REPO_URL
-from . import fkeys
+from . import fkeys, theme
 
 
 def command_label(action: QAction) -> str:
@@ -426,7 +426,9 @@ class MenusMixin:
         group = QActionGroup(self)
         group.setExclusive(True)
         self.scheme_actions = {}
-        for key, label in (("auto", "Follow System"), ("light", "Light"), ("dark", "Dark")):
+        self.follow_actions = {}
+
+        def scheme_action(key: str, label: str) -> None:
             act = QAction(label, self)
             act.setCheckable(True)
             act.setChecked(self.theme.scheme == key)
@@ -434,6 +436,25 @@ class MenusMixin:
             group.addAction(act)
             scheme_menu.addAction(act)
             self.scheme_actions[key] = act
+
+        scheme_action("auto", "Follow System")
+        # 107B: which theme Follow System uses in each of the system's modes (Light and Dark unless chosen), as in Roda
+        for mode, title, keys, chosen in (("light", "When the System Is Light", theme.LIGHT_ONES, self.theme.when_light),
+                                          ("dark", "When the System Is Dark", theme.DARK_ONES, self.theme.when_dark)):
+            sub = scheme_menu.addMenu(title)
+            follow_group = QActionGroup(self)
+            follow_group.setExclusive(True)
+            for key in keys:
+                act = QAction(theme.NAMES[key], self)
+                act.setCheckable(True)
+                act.setChecked(key == chosen)
+                act.triggered.connect(lambda _c=False, m=mode, k=key: self.set_follow_theme(m, k))
+                follow_group.addAction(act)
+                sub.addAction(act)
+                self.follow_actions[(mode, key)] = act
+        scheme_menu.addSeparator()
+        for key in theme.THEMES:
+            scheme_action(key, theme.NAMES[key])
         self.icon_menu = look.addMenu("Icon Set")
         self.icon_group = QActionGroup(self)
         self.icon_group.setExclusive(True)
