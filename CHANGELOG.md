@@ -2,6 +2,13 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-07#03 -- Release 0.15
+
+- `RELEASE` is 0.15, with its notes in `docs/releases/v0.15.md` (everything since 0.14, builds 2026-11-23#05 to 2026-12-07#02:
+  the Metal themes and Follow Roda, rescue copy, Dossier's own file types, word wrap in the viewer, the Windows PE fixes, and
+  the Mac and Linux builds on the release page). The owner asked for "0.12"; that number was already out (20 Nov), so he
+  chose 0.15.
+
 ## 2026-12-07#02 -- Follow Roda
 
 Settings > Appearance > Colour Scheme > Follow Roda: Dossier wears the theme Roda wears and changes as soon as Roda does,
