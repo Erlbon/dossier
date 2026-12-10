@@ -2211,15 +2211,11 @@ class Panel(QFrame):
         st.sort_desc = header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
         st.scroll = self.table.verticalScrollBar().value()
 
-    def new_tab(self, path: Optional[str] = None, activate: bool = True, sort: Optional[tuple] = None) -> None:
-        """A new tab, by default a copy of the current folder, next to the current tab. ``sort``: (column key, descending)
-        for the new tab (Biggest Files: by size, biggest first)."""
+    def new_tab(self, path: Optional[str] = None, activate: bool = True) -> None:
+        """A new tab, by default a copy of the current folder, next to the current tab."""
         self._save_tab_state()
         where = self.path if path is None else path
         index = self._add_tab_entry(where, after=self.tabs.currentIndex())
-        if sort is not None:
-            st = self._tabs[self.tabs.tabData(index)]
-            st.sort_col, st.sort_desc = column_index(sort[0]), bool(sort[1])
         if activate:
             self.tabs.setCurrentIndex(index)         # runs _tab_switched
 

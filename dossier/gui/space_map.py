@@ -4,9 +4,11 @@ A tab in the panel (the owner, 2026-12-10, correcting 111A's own window: "I want
 then "B, tab only shows the map"): the map takes the place of the file list. Every folder is a block as big as what it holds,
 with its name and size on it and the biggest blocks' own folders drawn inside them. A click on a folder's block goes into it;
 Backspace goes back up. The tab keeps its folder, so the address bar, Back and the history follow the map, and a folder
-outside the map turns the tab back into a list. A Colour switch shows folders or kinds of file (with a legend), and Biggest
-Files lists the biggest files below the folder in the other panel. While the map shows, the file commands have nothing to
-act on: no command can reach the hidden list.
+outside the map turns the tab back into a list. A Colour switch shows folders or kinds of file (with a legend). The biggest
+boxes, the ones with room, can list their biggest files inside themselves (right-click > List the Biggest Files Here; the
+owner, 2026-12-10: "you can right-click there and ask for the files to be listed. Only the biggest boxes have room for
+that. Do NOT mix the other pane into this"). While the map shows, the file commands have nothing to act on: no command can
+reach the hidden list.
 
 gdu reads the disk on a thread (the window's thread never touches the disk); the core is ``core/spacemap.py``. Nothing in
 the map changes the disk. Without gdu there is no map (112B): Windows offers the pinned build for download into the settings
@@ -17,7 +19,6 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import replace
 from typing import Optional
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
@@ -39,7 +40,7 @@ KIND_COLOURS = {"Videos": "#E07B6A", "Pictures": "#E8C35A", "Music": "#C3A6DA", 
                 "Archives": "#D6A57A", "Programs": "#8FC79A", "System": "#B4BCCB", "AI models": "#E8A33D", "Code": "#C9A3C9",
                 "Web": "#A3C9E0", "Fonts": "#D8B4A0", "No extension": "#C8BFA8", "Other": "#D9D4C7", spacemap.SMALL: GREY}
 SETTING_GDU = "spacemap/gdu"           # a gdu chosen by hand (none by default)
-BIGGEST_FILES = 500                    # files Biggest Files lists
+LIST_ROOM = (220, 150)                 # a box this big or bigger can list its biggest files (width, height)
 
 
 def size_text(n: float) -> str:
@@ -79,23 +80,29 @@ def map_icon(colour: str, size: int = 16) -> QIcon:
 
 
 class MapView(QWidget):
-    """The blocks. ``entered(node)``: a folder's block was clicked; ``menu_wanted(node, global_pos)``: right-clicked."""
+    """The blocks. ``entered(node)``: a folder's block was clicked; ``menu_wanted(node, box, global_pos)``: right-clicked,
+    ``box`` the big box the click was in when that box has room to list its files (else None)."""
 
     entered = pyqtSignal(object)
-    menu_wanted = pyqtSignal(object, object)
+    menu_wanted = pyqtSignal(object, object, object)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.node: Optional[spacemap.Node] = None
         self.by_kind = False
         self.message = ""
+        self.listed: set = set()                 # folder paths whose box lists its biggest files (the tab's MapTab.listed)
         self.hits: list = []                     # (QRectF, target node, depth, drawn node, name)
+        self.roomy: list = []                    # (QRectF, folder node) of the boxes big enough to list their files
+        self._files: dict = {}                   # id(folder node) -> its named files, biggest first
         self.setMouseTracking(True)
         self.setMinimumSize(320, 240)
         self.bold = QFont(self.font())
         self.bold.setBold(True)
 
     def show_node(self, node: Optional[spacemap.Node], message: str = "") -> None:
+        if node is not self.node:
+            self._files = {}
         self.node = node
         self.message = message
         self.update()
@@ -109,6 +116,7 @@ class MapView(QWidget):
 
     def paintEvent(self, event) -> None:
         self.hits = []
+        self.roomy = []
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         back = self.palette().color(self.backgroundRole())
@@ -129,6 +137,11 @@ class MapView(QWidget):
             end = spacemap.chain_end(item) if item.is_dir else item
             name = spacemap.chain_name(item) if end is not item else spacemap.show_name(item)
             self._block(p, rect, item, QColor(colour), back, 0, name, end)
+            if end.is_dir and rect.width() >= LIST_ROOM[0] and rect.height() >= LIST_ROOM[1]:
+                self.roomy.append((rect, end))
+                if spacemap.node_path(end) in self.listed:          # this box lists its biggest files
+                    self._file_list(p, rect.adjusted(6, line * 2 + 8, -6, -6), end, QColor(colour))
+                    continue
             # the biggest blocks' own folders inside them
             if end.is_dir and end.children and rect.width() >= 90 and rect.height() >= 70:
                 kids = spacemap.items(end)
@@ -146,6 +159,57 @@ class MapView(QWidget):
                         kname = spacemap.chain_name(kid) if kend is not kid else spacemap.show_name(kid)
                         self._block(p, QRectF(*k), kid, fill, QColor(colour), 1, kname, kend)
         p.end()
+
+    def files_of(self, folder: spacemap.Node) -> list:
+        """The files gdu named below ``folder``, biggest first (kept while the same folder is shown)."""
+        files = self._files.get(id(folder))
+        if files is None:
+            files = self._files[id(folder)] = spacemap.kind_files(folder, None, top=10 ** 9)
+        return files
+
+    def _file_list(self, p: QPainter, area: QRectF, folder: spacemap.Node, colour: QColor) -> None:
+        """A big box's biggest files, one a line: the name (below the box's folder) and its size, as many as there is room
+        for, then how many more and what they hold."""
+        if area.width() < 40 or area.height() < 20:
+            return
+        path = QPainterPath()
+        path.addRoundedRect(area, 4, 4)
+        p.fillPath(path, QColor(tint(colour.name(), 0.55)))
+        fm = QFontMetrics(self.font())
+        row = fm.height() + 3
+        files = self.files_of(folder)
+        base = spacemap.node_path(folder)
+        rows = max(1, int((area.height() - 6) // row))
+        shown = files if len(files) <= rows else files[:rows - 1]
+        p.setFont(self.font())
+        p.setPen(QColor(INK))
+        y = area.y() + 3
+        left, width = area.x() + 6, area.width() - 12
+        flags = int(Qt.TextFlag.TextSingleLine | Qt.AlignmentFlag.AlignVCenter)
+        for f in shown:
+            name = spacemap.node_path(f)[len(base):].lstrip("\\/") or f.name
+            size = size_text(f.size)
+            size_w = fm.horizontalAdvance(size) + 10
+            line = QRectF(left, y, width, row)
+            p.drawText(QRectF(left, y, width - size_w, row), int(Qt.AlignmentFlag.AlignLeft) | flags,
+                       fm.elidedText(name, Qt.TextElideMode.ElideMiddle, int(width - size_w)))
+            p.drawText(line, int(Qt.AlignmentFlag.AlignRight) | flags, size)
+            self.hits.append((line, f, 1, f, name))
+            y += row
+        rest = files[len(shown):]
+        if rest:
+            text = f"and {len(rest):,} more files, {size_text(sum(f.size for f in rest))}"
+        elif not files:
+            text = "No file here is big enough to be named: they are counted in Small files"
+        else:
+            text = ""
+        if text:
+            p.drawText(QRectF(left, y, width, row), int(Qt.AlignmentFlag.AlignLeft) | flags,
+                       fm.elidedText(text, Qt.TextElideMode.ElideRight, int(width)))
+
+    def box_at(self, pos: QPointF):
+        """The big box (a folder node) at ``pos`` that has room to list its files, or None."""
+        return next((node for r, node in self.roomy if r.contains(pos)), None)
 
     def _block(self, p: QPainter, r: QRectF, item, fill: QColor, edge: QColor, depth: int, name: str, target) -> None:
         if r.width() < 2 or r.height() < 2:
@@ -225,7 +289,7 @@ class MapView(QWidget):
         if e.button() == Qt.MouseButton.LeftButton and folder is not None:
             self.entered.emit(folder)
         elif e.button() == Qt.MouseButton.RightButton:
-            self.menu_wanted.emit(h[1] if not h[3].is_lump else h[3], e.globalPosition().toPoint())
+            self.menu_wanted.emit(h[1] if not h[3].is_lump else h[3], self.box_at(e.position()), e.globalPosition().toPoint())
 
 
 class MapTab:
@@ -244,6 +308,7 @@ class MapTab:
         self.note = ""                        # a line about the last reading (stopped, prompt answered No)
         self.finished_at = ""
         self.by_kind = False                  # the Colour switch: kinds of file rather than folders
+        self.listed: set = set()              # the big boxes (folder paths) that list their biggest files, not their folders
 
     @property
     def reading(self) -> bool:
@@ -255,8 +320,8 @@ class MapTab:
 
 
 class MapPane(QWidget):
-    """The map tab's face, in the panel's place of the file list: a bar (Colour, Biggest Files, Read Again, Read Faster), the
-    map, the legend of the kinds of file, and a line on how it was read. ``go_to(path)``: the panel is to show that folder
+    """The map tab's face, in the panel's place of the file list: a bar (Colour, Read Again, Read Faster), the map, the
+    legend of the kinds of file, and a line on how it was read. A big box's right-click lists its biggest files inside it. ``go_to(path)``: the panel is to show that folder
     (the map follows the panel's folder, so the address bar, Back and the history work as for any tab)."""
 
     go_to = pyqtSignal(str)
@@ -264,7 +329,7 @@ class MapPane(QWidget):
     def __init__(self, panel=None) -> None:
         super().__init__()
         self.panel = panel
-        self.host = None                       # the window: reads, stops, lists the biggest files, opens in the other panel
+        self.host = None                       # the window: reads and stops gdu
         self.state: Optional[MapTab] = None
         self.path = ""
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -276,14 +341,12 @@ class MapPane(QWidget):
         bar = QHBoxLayout()
         self.colour_button = self._button("Colour: Folders", "Switch the colours of the blocks between folders and kinds of file",
                                           self.switch_colour)
-        self.biggest_button = self._button("Biggest Files", "List the biggest files in this folder and below it, biggest first, "
-                                           "in the other panel", self.list_biggest)
         self.read_button = self._button("Read Again", "Read the folder again with gdu", self.read_or_stop)
         self.faster_button = self._button("Read Faster (asks for administrator)",
                                           "Read the drive again from its NTFS file table ($MFT), several times faster than walking the "
                                           "folders. Windows asks for administrator rights first; gdu only reads",
                                           lambda: self.host.read_space_map(self.state, elevated=True) if self.host else None)
-        for b in (self.colour_button, self.biggest_button, self.read_button, self.faster_button):
+        for b in (self.colour_button, self.read_button, self.faster_button):
             bar.addWidget(b)
         bar.addStretch(1)
         layout.addLayout(bar)
@@ -339,6 +402,7 @@ class MapPane(QWidget):
         self.state = state
         self.path = path
         self.map.by_kind = getattr(state, "by_kind", False)
+        self.map.listed = state.listed
         self.refresh()
 
     def node(self) -> Optional[spacemap.Node]:
@@ -366,7 +430,6 @@ class MapPane(QWidget):
         self._fill_legend(node)
         self.read_button.setText("Stop" if s.reading else "Read Again")
         self.read_button.setToolTip("Stop reading" if s.reading else "Read the folder again with gdu")
-        self.biggest_button.setEnabled(node is not None and not s.reading)
         self.colour_button.setEnabled(node is not None)
         # 113C: walking because this Dossier is not administrator; the file table is only read on a drive of this Windows
         scan = s.scan
@@ -398,7 +461,7 @@ class MapPane(QWidget):
             how = f"Read by gdu in {took}"
         root = scan.root
         text = (f"{how}, at {s.finished_at}: {size_text(root.size)} in {int(root.count):,} files. Click a folder to go into it, "
-                "Backspace to go back up. Nothing here changes the disk.")
+                "Backspace to go back up, right-click a big box to list its biggest files. Nothing here changes the disk.")
         if scan.error:
             text += f" Part of gdu's list could not be read ({scan.error})."
         return text
@@ -437,11 +500,6 @@ class MapPane(QWidget):
             self.map.update()
             self.refresh()
 
-    def list_biggest(self) -> None:
-        node = self.node()
-        if node is not None and self.host is not None:
-            self.host.list_biggest_files(node)
-
     def read_or_stop(self) -> None:
         if self.state is None or self.host is None:
             return
@@ -458,13 +516,29 @@ class MapPane(QWidget):
             return
         super().keyPressEvent(e)
 
-    def _block_menu(self, node, pos) -> None:
+    def list_files(self, box, on: bool = True) -> None:
+        """A big box lists its biggest files in place of its folders, or goes back to its folders."""
+        if self.state is None:
+            return
+        key = spacemap.node_path(box)
+        if on:
+            self.state.listed.add(key)
+        else:
+            self.state.listed.discard(key)
+        self.map.update()
+
+    def _block_menu(self, node, box, pos) -> None:
+        """A block's right-click. ``box``: the big box it sits in (or is), if that box has room to list its files."""
         menu = QMenu(self)
         if node.is_dir:
             menu.addAction("Go Into", lambda: self.go_into(node))
-        if self.host is not None:
-            menu.addAction("Show in the Other Panel", lambda: self.host.show_in_other_panel(self.panel, node))
-        self._popup(menu, pos)
+        if box is not None and self.state is not None:
+            if spacemap.node_path(box) in self.state.listed:
+                menu.addAction("Show the Folders Again", lambda: self.list_files(box, False))
+            else:
+                menu.addAction("List the Biggest Files Here", lambda: self.list_files(box))
+        if menu.actions():
+            self._popup(menu, pos)
 
     def _popup(self, menu: QMenu, pos) -> None:                # a seam for tests
         menu.exec(pos)
@@ -568,49 +642,6 @@ class SpaceMapMixin:
         runner = self.__dict__.get("_space_map_runner")
         if runner is not None:
             runner.shutdown(wait=False, cancel_futures=True)
-
-    def show_in_other_panel(self, panel, node) -> None:
-        """A block's right-click: its folder (a file: its folder, with the cursor on it) in the other panel."""
-        other = self.right if panel is self.left else self.left
-        if node.is_lump:
-            node = node.parent
-        if node.is_dir:
-            other.set_folder(spacemap.node_path(node))
-        else:
-            other.set_folder(spacemap.node_path(node.parent), select=node.name)
-
-    def list_biggest_files(self, node) -> None:
-        """Biggest Files: the files under the map's folder that gdu named, biggest first, as a list in a new tab of the other
-        panel, where they can be looked at, marked, copied or deleted as anywhere else. Read from the disk on a thread."""
-        from ..core.listings import ResultSet, relative
-        from ..core.vfs import stat_or_none
-        files = spacemap.kind_files(node, None, top=BIGGEST_FILES)
-        base = spacemap.node_path(node)
-        fs = self.fs
-        name = spacemap.show_name(node)
-
-        def work(progress, cancel):
-            entries = []
-            for i, f in enumerate(files):
-                if cancel.cancelled:
-                    break
-                e = stat_or_none(fs, spacemap.node_path(f))
-                if e is not None and not e.is_dir:
-                    entries.append(replace(e, name=relative(base, e.path, fs.sep)))
-                progress(i + 1, len(files))
-            return entries
-
-        def finished(entries) -> None:
-            title = f"Biggest files in {name} ({len(entries):,})"
-            path = fs.found.store.add(ResultSet(title, base, entries))
-            other = self.right if self.active is self.left else self.left
-            other.new_tab(path, sort=("size", True))
-            self._say(f"{len(entries):,} biggest files in {base}, in the other panel. Files under the map's smallest block "
-                      "size are counted in Small files, not listed")
-
-        jobs = self.__dict__.setdefault("_size_jobs", [])
-        run_in_background(self, self.cmd_runner, "Listing the biggest files", work, on_result=finished, tracked=jobs,
-                          failed_title="Biggest Files")
 
     def offer_gdu(self, then) -> None:
         """112B: no gdu, no map. Windows: offer the pinned build for download; elsewhere: how to install it."""
