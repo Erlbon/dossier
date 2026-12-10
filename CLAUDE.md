@@ -85,6 +85,23 @@ without asking.
 - **109A:** in the Metal pair the menu bar, tools bar, tab row, column headers, push buttons, command row, function keys and
   status line are shaded as in Roda (`theme.brush`, `FusionEdges`); file lists stay flat; under the frost the bars go clear.
 
+## Space map and fast search (the owner, 2026-12-10, questions 110-116; page C:\Temp\Claude\dossier-mft-spacemap\index.html)
+Follows Ianitor's 2482A (a treemap "Space map" in Dossier, own task). Not built yet.
+- **110A:** the Space map first, then the fast search.
+- **111A:** its own window, as Ianitor's Disk space map (blocks, Colour switch folders/kinds, the biggest folders and files
+  beside it), from View > Space Map and a right-click on a folder or drive. The owner's note: "Give me a new button next to
+  flatten and summarize. I want to be able to traverse the folders by clicking." (a button beside the panel's Flatten and
+  Σ buttons; clicking a folder's block goes into it).
+- **112B:** gdu only. Without gdu there is no map, and the command offers the download (Erlbon/gdu release; outside tools
+  are offered for download, never bundled, 2026-11-11).
+- **113C:** not administrator: gdu walks by default, and the window has a button "Read faster (asks for administrator)" that
+  reads the drive again from the $MFT.
+- **114C:** the fast search uses Roda's RodaSearchHost over its pipe when it runs, Dossier's own read-only $MFT read (ported
+  from Roda's MftReader) when Dossier already runs as administrator (the PE), and the walk otherwise.
+- **115A:** inside the Search window: when "Look in" is on an NTFS drive and a fast source is there, names, sizes and dates
+  come from the file table, and the window says so. Same result list.
+- **116A:** no deleted files in Dossier's search (RodaFind covers them in the PE).
+
 ## Menus (the owner, 2026-11-05, after the menu review)
 Each menu answers one question; a new command goes in the menu whose question it answers, at the end of the group it belongs to, never just at the bottom of Tools.
 - **File**: what can I do to the files under the cursor (open, view, edit, rename, copy, move, new, dates, links, delete, properties).
