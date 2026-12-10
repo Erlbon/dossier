@@ -179,7 +179,9 @@ def test_the_refresh_button_sits_next_to_sum_and_flatten(world):
     layout = win.left.tool_group.layout()
     items = [layout.itemAt(i).widget() for i in range(layout.count())]
     sizes, flat, refresh = win.left.sizes_button, win.left.flatten_button, win.left.refresh_button
-    assert items.index(flat) == items.index(sizes) + 1 and items.index(refresh) == items.index(flat) + 1
+    space_map = win.left.space_map_button                                # the Space map's button sits between them (2026-12-10)
+    assert items.index(flat) == items.index(sizes) + 1 and items.index(space_map) == items.index(flat) + 1
+    assert items.index(refresh) == items.index(space_map) + 1
     assert layout.spacing() == 0 and win.left.bar.layout().indexOf(win.left.tool_group) > win.left.bar.layout().indexOf(win.left.free)   # close together, after the free space
     assert isinstance(refresh, QToolButton) and refresh.text() == chr(0x21BB) and "Refresh" in refresh.toolTip()
     assert refresh.objectName() == "refreshbtn" and win.right.refresh_button is not refresh                  # each panel has its own

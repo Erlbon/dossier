@@ -2,6 +2,42 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-10#02 -- The Space map lists the biggest files inside its big boxes
+
+The owner, the same day: "you can right-click there and ask for the files to be listed. Only the biggest boxes have room
+for that. Do NOT mix the other pane into this."
+- A big box's right-click has List the Biggest Files Here: the box then shows its biggest files, one a line (the name below
+  the box's folder and the size), as many as fit, then how many more and what they hold. Show the Folders Again puts the
+  blocks back. Only boxes with room for a list offer it.
+- The Biggest Files button and the block menu's Show in the Other Panel are gone: the map never touches the other panel.
+
+## 2026-12-10#01 -- The Space map (questions 110-113)
+
+A map of what fills a folder or a drive, as blocks as big as what they hold, in a tab of the panel (the owner, 2026-12-10:
+111A asked for a window of its own, then "I wanted to open in one of the panes, like a tab", and "B, tab only shows the
+map").
+- Opened by a new button beside Flatten and Σ in the panel's address bar, by View > Space Map, and by Space Map on the
+  right-click of a folder, a drive on the Home page, or a list's empty space. The tab is called "Map: <folder>".
+- Every folder is a block with its name and size; the biggest blocks show their own folders inside them, and a chain of
+  folders that each hold only one folder is one block. Small files and folders are summed in a grey Small files block.
+- A click on a folder's block (or on anything drawn inside it) goes into that folder, and the tab's folder follows: the
+  address bar, Back and the history work as for any tab. Backspace goes back up and stops at the top of the map. Going to
+  a folder outside the map turns the tab back into a list.
+- Colour: Folders / Kinds of File switches the blocks between one colour per folder and the kind of file that fills each
+  block (videos, pictures, programs, AI models...), with a legend under the map.
+- Biggest Files lists the biggest files below the folder in a new tab of the other panel, biggest first. It is an ordinary
+  result list: the files can be viewed, marked, copied or deleted there.
+- A block's right-click: Go Into, Show in the Other Panel.
+- While the map shows, the panel has no cursor item and nothing to act on, so no file command can reach the hidden list.
+- gdu reads the disk on a thread of its own (112B: gdu only). Without gdu, Windows offers to download the pinned
+  Erlbon/gdu build (release ianitor-2026-12-09) into the `tools` folder of Dossier's settings; it is kept only when its
+  sha256 matches. On Linux and the Mac Dossier says how to install gdu with the package manager. Stock gdu is read too,
+  more slowly.
+- Without administrator rights gdu walks the folders; the line under the map says how it was read, how long it took and
+  when. Read Faster (asks for administrator) reads the drive again from its NTFS file table, several times faster (113C).
+  Read Again reads it once more; it becomes Stop while gdu works. Closing the tab or Dossier ends a gdu still at work.
+- A map tab comes back after a restart as its folder, so no gdu runs at start-up.
+
 ## 2026-12-07#03 -- Release 0.15
 
 - `RELEASE` is 0.15, with its notes in `docs/releases/v0.15.md` (everything since 0.14, builds 2026-11-23#05 to 2026-12-07#02:

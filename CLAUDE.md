@@ -85,6 +85,37 @@ without asking.
 - **109A:** in the Metal pair the menu bar, tools bar, tab row, column headers, push buttons, command row, function keys and
   status line are shaded as in Roda (`theme.brush`, `FusionEdges`); file lists stay flat; under the frost the bars go clear.
 
+## Space map and fast search (the owner, 2026-12-10, questions 110-116; page C:\Temp\Claude\dossier-mft-spacemap\index.html)
+Follows Ianitor's 2482A (a treemap "Space map" in Dossier, own task). The Space map is built (2026-12-10#01,
+`core/spacemap.py`, `gui/space_map.py`); the fast search is not.
+- **110A:** the Space map first, then the fast search.
+- **111A, CORRECTED the same day (the owner):** ~~its own window~~ "I wanted to open in one of the panes, like a tab", then
+  "B, tab only shows the map. Leave the list, but have a button ... for listing the biggest files." So the map is a panel tab
+  ("Map: <folder>") whose list is replaced by the map: no lists beside it, no window of its own. Opened by the new button
+  beside Flatten and Σ (the owner's note: "Give me a new button next to flatten and summarize. I want to be able to traverse
+  the folders by clicking."), View > Space Map, and the right-click on a folder, a drive or a list's empty space. Clicking a
+  folder's block goes into it, and the tab's folder follows (the address bar, Back and the history work as for any tab);
+  Backspace goes up and stops at the top of the map; a folder outside the map turns the tab back into a list. A Colour
+  switch (folders / kinds of file, with a legend). The biggest files are listed INSIDE a big box, never in the other
+  panel (the owner, same day: "you can right-click there and ask for the files to be listed. Only the biggest boxes have
+  room for that. Do NOT mix the other pane into this"): right-click > List the Biggest Files Here / Show the Folders
+  Again, offered only on boxes big enough to hold a list (`LIST_ROOM`). No command of the map touches the other panel. While the map
+  shows, the panel has no cursor item and no targets: no command can act on the hidden list. A map tab comes back after a
+  restart as its folder (no gdu runs at start-up).
+- **112B:** gdu only. Without gdu there is no map, and the command offers the download (Erlbon/gdu release; outside tools
+  are offered for download, never bundled, 2026-11-11).
+  The engine is pinned in `core/spacemap.py` (release, URL, sha256); the download goes to `tools` in the settings folder and
+  is kept only when its checksum matches. Off Windows the user is told to install gdu with the package manager (`gdu`,
+  `gdu-go` are both found on the PATH).
+- **113C:** not administrator: gdu walks by default, and the map tab has a button "Read Faster (asks for administrator)" that
+  reads the drive again from the $MFT (ShellExecute runas, no window; an elevated gdu cannot be stopped from Dossier and
+  ends on its own).
+- **114C:** the fast search uses Roda's RodaSearchHost over its pipe when it runs, Dossier's own read-only $MFT read (ported
+  from Roda's MftReader) when Dossier already runs as administrator (the PE), and the walk otherwise.
+- **115A:** inside the Search window: when "Look in" is on an NTFS drive and a fast source is there, names, sizes and dates
+  come from the file table, and the window says so. Same result list.
+- **116A:** no deleted files in Dossier's search (RodaFind covers them in the PE).
+
 ## Menus (the owner, 2026-11-05, after the menu review)
 Each menu answers one question; a new command goes in the menu whose question it answers, at the end of the group it belongs to, never just at the bottom of Tools.
 - **File**: what can I do to the files under the cursor (open, view, edit, rename, copy, move, new, dates, links, delete, properties).

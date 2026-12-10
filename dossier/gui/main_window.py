@@ -44,6 +44,7 @@ from .tab_sets import TabSetsMixin
 from .new_from_content import NewFromContentMixin
 from .quarantine_ui import QuarantineMixin
 from .health_window import HealthMixin
+from .space_map import SpaceMapMixin
 from .metadata_edit import MetadataEditMixin
 from .auto_refresh import AutoRefreshMixin
 from .git_awareness import GitAwarenessMixin
@@ -162,7 +163,7 @@ def about_html() -> str:
             "The full credits are in CREDITS.md.</p>")
 
 
-class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingModeMixin, RenameInPlaceMixin, LinuxDesktopMixin, EjectTrashMixin,FolderTreeMixin, FileColorsMixin, TransferMixin, RemoteEditMixin, FrostMixin, GlassViewMixin, KeysMixin, AutoRefreshMixin, GitAwarenessMixin, MetadataEditMixin, HealthMixin, QuarantineMixin, NewFromContentMixin, TabSetsMixin, CommandCompletionMixin, DatesLinksMixin, ViewModesMixin, ToolsBarMixin, ContextMenuMixin, DragDropMixin, LookMixin, ZipEditMixin, ArchiveCommandsMixin, CopySettingsMixin, AssistantMixin, OpenFilesMixin, MenusMixin, WheelMixin, ToolsBarPlaceMixin, TailnetMixin, TaildropMixin, CompareFoldersMixin, ServersMixin, DuplicatesMixin, EarlierVersionsMixin, FolderStatesMixin, FolderLayoutsMixin, FolderRulesMixin, QueueResumeMixin, PlannedMixin, ColumnsMixin, PropertiesMixin, SharingMixin, MountMixin, ChecksumMixin, MarksAndNotesMixin, SearchCommandMixin, BatchRenameMixin, OperationQueueMixin, StallLogMixin, ErrorLogMixin,GoingPlacesMixin, FolderSizesMixin, UnpackMixin, QMainWindow):
+class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingModeMixin, RenameInPlaceMixin, LinuxDesktopMixin, EjectTrashMixin,FolderTreeMixin, FileColorsMixin, TransferMixin, RemoteEditMixin, FrostMixin, GlassViewMixin, KeysMixin, AutoRefreshMixin, GitAwarenessMixin, MetadataEditMixin, HealthMixin, SpaceMapMixin, QuarantineMixin, NewFromContentMixin, TabSetsMixin, CommandCompletionMixin, DatesLinksMixin, ViewModesMixin, ToolsBarMixin, ContextMenuMixin, DragDropMixin, LookMixin, ZipEditMixin, ArchiveCommandsMixin, CopySettingsMixin, AssistantMixin, OpenFilesMixin, MenusMixin, WheelMixin, ToolsBarPlaceMixin, TailnetMixin, TaildropMixin, CompareFoldersMixin, ServersMixin, DuplicatesMixin, EarlierVersionsMixin, FolderStatesMixin, FolderLayoutsMixin, FolderRulesMixin, QueueResumeMixin, PlannedMixin, ColumnsMixin, PropertiesMixin, SharingMixin, MountMixin, ChecksumMixin, MarksAndNotesMixin, SearchCommandMixin, BatchRenameMixin, OperationQueueMixin, StallLogMixin, ErrorLogMixin,GoingPlacesMixin, FolderSizesMixin, UnpackMixin, QMainWindow):
     def __init__(self, fs: Optional[FileSystem] = None, *, settings_path: Optional[str] = None, start=(None, None),
                  dialogs=None, trasher=None, terminal_launcher=None, which=None) -> None:
         super().__init__()
@@ -297,6 +298,8 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
             panel.note_edit_requested.connect(self.edit_folder_note)
             panel.sizes_requested.connect(lambda p=panel: self.calculate_folder_sizes(p))
             panel.flatten_requested.connect(lambda p=panel: self.show_all_files_below(p))
+            panel.space_map_requested.connect(lambda p=panel: self.space_map(p))
+            panel.map_pane.host = self                                           # the map tab reads through the window
             panel.context_requested.connect(lambda pos, row, p=panel: self.show_context_menu(p, pos, row))
             panel.tab_menu_requested.connect(lambda index, pos, p=panel: self.show_tab_menu(p, index, pos))
             panel.files_dropped.connect(lambda paths, dest, mods, source: self._files_dropped(paths, dest, mods, source))
@@ -1287,6 +1290,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         if self.assistant_config().enabled:
             from ..assistant import bridge as assistant_bridge
             assistant_bridge.clear_state()           # an assistant must not think the window is still there
+        self.stop_space_maps()                              # every gdu still reading a map is ended
         self.cmd_runner.shutdown(wait=False, cancel_futures=True)   # a listing stuck on a dead share must not hold us
         self.settings.setValue("window/geometry", self.saveGeometry())
         self.settings.setValue("window/split", self.panel_split.sizes())

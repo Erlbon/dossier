@@ -198,6 +198,8 @@ class ContextMenuMixin:
             if not many:
                 self.add_share_entries(menu, entry.path)
             add("Find Duplicate Files in This Folder...", lambda: self.find_duplicate_files(panel, entry.path), enabled=not many)
+            if not has_scheme(entry.path):
+                cmd("space_map", enabled=not many)
         else:
             cmd("view_file", enabled=not many)
             if self.quick_look_info.available and not has_scheme(entry.path):
@@ -348,6 +350,8 @@ class ContextMenuMixin:
         add(None, "find_duplicate_files")
         add("Compare with the Other Panel...", "compare_folders")
         add("All Files Below This Folder", lambda: self.show_all_files_below(panel), keys=self.keys_of("show_all_files_below"))
+        if not has_scheme(panel.path):
+            add(None, "space_map")
         add(None, "refresh")
         menu.addSeparator()
         self._entry_action(menu, "Properties of This Folder", "show_properties", panel, here)
@@ -409,6 +413,8 @@ class ContextMenuMixin:
             else:
                 add("Open", panel.open_current)
                 add("Open in a New Tab", lambda: panel.open_current(new_tab=True))
+                if entry.kind in ("fixed", "removable", "place", "pin") and not has_scheme(entry.path):
+                    add("Space Map", lambda p=entry.path: self.space_map(panel, p))
                 if can_eject(entry.path, entry.kind):
                     menu.addSeparator()
                     add("Eject", lambda e=entry: self.eject_drive(e.path, e.kind, e.name.split("  ")[0]))
