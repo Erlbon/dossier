@@ -142,6 +142,8 @@ def test_the_home_page_gets_its_own_short_menus(world):
     drive = next(r for r in range(m.entry_count()) if m.entry_at(r).kind in ("fixed", "other", "removable"))
     win.set_sharing_allowed(True)
     t = texts(win.build_context_menu(win.left, drive))
+    if m.entry_at(drive).kind in ("fixed", "removable"):                  # a drive of this computer can be mapped (2026-12-10)
+        assert t.pop(2) == "Space Map"
     assert t[:2] == ["Open", "Open in a New Tab"] and len(t) in (3, 4)
     assert t[2] == "Share..." or t[2].startswith("Shared as")             # a drive of this computer can be shared
     win.set_sharing_allowed(False)
