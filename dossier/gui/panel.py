@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QFrame, QListView,
                              QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar, QToolButton,
                              QTableView, QTextBrowser, QVBoxLayout, QWidget)
 
-from ..core import archives, bundles, gitinfo, pathparts, zipfs
+from ..core import archives, bundles, gitinfo, pathparts, spacemap, zipfs
 from ..core.notes import compose_markdown, find_notes
 from ..core.selection import SelectionStore
 from ..core.vfs import Entry, FileSystem
@@ -34,6 +34,7 @@ from .drive_bar import DriveBar
 from .dialogs import stem_length
 from .models import FolderModel, human_size
 from .spring_open import SpringTimer
+from .space_map import MapPane
 
 SAFE_SCHEMES = ("http", "https", "mailto")
 
@@ -629,6 +630,7 @@ class TabState:
     history: list = field(default_factory=list)     # the folders this tab has shown, oldest first
     hpos: int = -1                                  # where in the history the tab stands (back and forward move it)
     locked: bool = False                            # a locked tab keeps its folder: opening another one opens a new tab
+    space: object = None                            # a map tab's MapTab (gui/space_map.py): the map shows in place of the list
 
 
 HISTORY_MAX = 100                           # folders a tab remembers
@@ -854,6 +856,7 @@ class Panel(QFrame):
     open_archived = pyqtSignal(str)       # Enter on a file inside an archive: unpack it, then open it
     sizes_requested = pyqtSignal()        # the button for folder sizes was pressed
     flatten_requested = pyqtSignal()      # the button for "all files below this folder" was pressed
+    space_map_requested = pyqtSignal()    # the button for the Space map was pressed
     home_action = pyqtSignal(str)         # an action entry of the Home page was opened (its path says which)
     server_requested = pyqtSignal(str, bool)   # a server of the Home page was opened: (its address, in a new tab)
     file_entered = pyqtSignal(str)        # the address named a file: its folder is shown with the cursor on it; the window views it
@@ -964,6 +967,13 @@ class Panel(QFrame):
         self.flatten_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.flatten_button.setToolTip("Flatten: every file below this folder as one list in a new tab (Ctrl+Shift+B)")
         self.flatten_button.clicked.connect(self.flatten_requested.emit)
+        self.space_map_button = QToolButton()
+        self.space_map_button.setObjectName("mapbtn")
+        self.space_map_button.setIconSize(QSize(14, 14))                        # a drawn map of blocks, in the bar's text colour
+        self.space_map_button.setAutoRaise(True)
+        self.space_map_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.space_map_button.setToolTip("Space map: what fills this folder, as blocks as big as what they hold; click a block to go into it")
+        self.space_map_button.clicked.connect(self.space_map_requested.emit)
         self.refresh_button = QToolButton()
         self.refresh_button.setObjectName("refreshbtn")
         self.refresh_button.setText(chr(0x21BB))                                # a circular arrow: read this folder again
@@ -974,11 +984,11 @@ class Panel(QFrame):
         bar.addWidget(self.git_label)
         bar.addWidget(self.counts)
         bar.addWidget(self.free)
-        self.tool_group = QWidget()                      # the three small buttons sit close together, as one group, not a bar's usual gap apart
+        self.tool_group = QWidget()                      # the four small buttons sit close together, as one group, not a bar's usual gap apart
         group = QHBoxLayout(self.tool_group)
         group.setContentsMargins(0, 0, 0, 0)
         group.setSpacing(0)
-        for button in (self.sizes_button, self.flatten_button, self.refresh_button):
+        for button in (self.sizes_button, self.flatten_button, self.space_map_button, self.refresh_button):
             group.addWidget(button)
         bar.addWidget(self.tool_group)
         self.bar = QWidget()
@@ -1056,6 +1066,9 @@ class Panel(QFrame):
         self.stack = QStackedWidget()
         self.stack.addWidget(self.table)
         self.stack.addWidget(self.icons)
+        self.map_pane = MapPane(self)                      # a map tab's face (the Space map), in the list's place
+        self.map_pane.go_to.connect(lambda path: self.set_folder(path))
+        self.stack.addWidget(self.map_pane)
 
         self._note_row_set = -1                    # the row whose span and height were set for a note
         self.note = NoteView(self.table.viewport())
@@ -1184,8 +1197,19 @@ class Panel(QFrame):
         self.set_view_mode("icons", step_by(self.icon_px, step))
 
     def _apply_mode(self) -> None:
+        had_focus = self.table.hasFocus() or self.icons.hasFocus() or self.map_pane.hasFocus()
+        st = self._tabs.get(self._current_tab_id)
+        state = st.space if st is not None else None
+        if state is not None and (self.is_home or not self.model.path or not spacemap.contains(state.root, self.model.path)):
+            st.space = state = None                    # a folder outside the map: the tab is a list again
+            self._label_current_tab(self.model.path)
+        if state is not None:
+            self.stack.setCurrentWidget(self.map_pane)
+            self.map_pane.show_state(state, self.model.path)
+            if had_focus:
+                self.map_pane.setFocus()
+            return
         show_icons = self.view_mode == "icons" and not self.is_home and self.model.path != ""
-        had_focus = self.table.hasFocus() or self.icons.hasFocus()
         self.model.icon_px = self.icon_px if show_icons else 0
         self.icons.set_size(self.icon_px)
         self.stack.setCurrentWidget(self.icons if show_icons else self.table)
@@ -1225,9 +1249,10 @@ class Panel(QFrame):
             f"#pathbarbox QToolButton#crumb:hover{{background:rgba(0,0,0,60);}}"
             f"#pathbarbox QToolButton#crumb::menu-indicator{{image:none;}}"
             f"#pathbarbox QLabel#crumbsep{{color:{text};}}"
-            f"#pathbarbox QToolButton#sizesbtn, #pathbarbox QToolButton#flatbtn, #pathbarbox QToolButton#refreshbtn"
+            f"#pathbarbox QToolButton#sizesbtn, #pathbarbox QToolButton#flatbtn, #pathbarbox QToolButton#mapbtn, #pathbarbox QToolButton#refreshbtn"
             f"{{border:none;border-radius:4px;padding:1px 3px;font-weight:{look.weight()};}}"
-            f"#pathbarbox QToolButton#sizesbtn:hover, #pathbarbox QToolButton#flatbtn:hover, #pathbarbox QToolButton#refreshbtn:hover{{background:rgba(0,0,0,60);}}")
+            f"#pathbarbox QToolButton#sizesbtn:hover, #pathbarbox QToolButton#flatbtn:hover, #pathbarbox QToolButton#mapbtn:hover, "
+            f"#pathbarbox QToolButton#refreshbtn:hover{{background:rgba(0,0,0,60);}}")
         palette = QPalette(QApplication.palette())
         if not active:
             for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):
@@ -1238,6 +1263,8 @@ class Panel(QFrame):
             view.viewport().setPalette(palette)     # the viewport keeps an old copy otherwise (white rows in dark)
         self.drive_bar.set_chip_color(text)
         self.home_button.setIcon(icon_set.icon("home", text))
+        from .space_map import map_icon
+        self.space_map_button.setIcon(map_icon(text))
         self._style_close_buttons()
         self.tabs.panel_active = active
         # The active panel's gold frame is the fill behind the body's side margins, so the box below the tabs reaches the panel's edge and
@@ -1264,7 +1291,31 @@ class Panel(QFrame):
         if self.model.note_row >= 0:
             self._show_note(self._note_text)
 
+    # the Space map in a tab ---------------------------------------------------------------------------------------------
+    @property
+    def is_map(self) -> bool:
+        """The current tab shows its Space map, not its list: no item is under a cursor and no command acts on the hidden list."""
+        return self.stack.currentWidget() is self.map_pane
+
+    def map_state(self):
+        """The current tab's map (a ``MapTab``), or None."""
+        st = self._tabs.get(self._current_tab_id)
+        return st.space if st is not None else None
+
+    def map_states(self) -> list:
+        return [st.space for st in self._tabs.values() if st.space is not None]
+
+    def open_map_tab(self, path: str, state) -> None:
+        """A new tab beside the current one that shows ``path`` as a map."""
+        self._save_tab_state()
+        index = self._add_tab_entry(path, after=self.tabs.currentIndex())
+        self._tabs[self.tabs.tabData(index)].space = state
+        self.tabs.setTabText(index, self._tab_label(path, mapped=True))
+        self.tabs.setCurrentIndex(index)                  # runs _tab_switched, which lists the folder and shows the map
+
     def current_entry(self) -> Optional[Entry]:
+        if self.is_map:
+            return None
         row = self.table.currentIndex().row()
         if row < 0 or self.model.is_up_row(row):
             return None
@@ -2133,10 +2184,10 @@ class Panel(QFrame):
             except RuntimeError:                      # the button went away with its tab
                 self._close_buttons.pop(tid, None)
 
-    def _tab_label(self, path: str, locked: bool = False) -> str:
+    def _tab_label(self, path: str, locked: bool = False, mapped: bool = False) -> str:
         if is_home(path):
             return (LOCK_MARK if locked else "") + "Home"
-        return (LOCK_MARK if locked else "") + (self.fs.basename(path.rstrip("\\/")) or path or "...")
+        return (LOCK_MARK if locked else "") + ("Map: " if mapped else "") + (self.fs.basename(path.rstrip("\\/")) or path or "...")
 
     def _index_of_tab(self, tid: Optional[int]) -> int:
         return next((i for i in range(self.tabs.count()) if self.tabs.tabData(i) == tid), -1)
@@ -2144,8 +2195,9 @@ class Panel(QFrame):
     def _label_current_tab(self, path: str) -> None:
         i = self._index_of_tab(self._current_tab_id)
         if i >= 0:
-            self._tabs[self._current_tab_id].path = path
-            self.tabs.setTabText(i, self._tab_label(path, self._tabs[self._current_tab_id].locked))
+            st = self._tabs[self._current_tab_id]
+            st.path = path
+            self.tabs.setTabText(i, self._tab_label(path, st.locked, st.space is not None))
             self.tabs.setTabToolTip(i, path)
 
     def _save_tab_state(self) -> None:
@@ -2204,6 +2256,8 @@ class Panel(QFrame):
         if tid == self._current_tab_id:
             self._save_tab_state()
         st = self._tabs.get(tid)
+        if st is not None and st.space is not None:
+            st.space.stop()                          # a map still being read: gdu is ended
         if remember and st is not None and st.path:
             self.closed_tabs = (self.closed_tabs + [(st.path, st.current)])[-CLOSED_MAX:]
         self._tabs.pop(tid, None)
@@ -2236,7 +2290,7 @@ class Panel(QFrame):
         st = self._tabs.get(self.tabs.tabData(index))
         if st is not None:
             st.locked = locked
-            self.tabs.setTabText(index, self._tab_label(self.tab_path(index), locked))
+            self.tabs.setTabText(index, self._tab_label(self.tab_path(index), locked, st.space is not None))
 
     def duplicate_tab(self, index: int) -> None:
         self._save_tab_state()
@@ -2598,8 +2652,8 @@ class Panel(QFrame):
         """The marked items, else the item under the cursor (or, during a right-click command, the items it was on)."""
         if self.target_override is not None:
             return list(self.target_override)
-        if self.is_home:
-            return []                                        # the Home page lists shortcuts, not files
+        if self.is_home or self.is_map:
+            return []                                        # the Home page lists shortcuts, a map tab hides its list: no files
         marked = self.marked_here()
         if marked:
             return marked
