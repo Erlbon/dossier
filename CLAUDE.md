@@ -96,8 +96,10 @@ Follows Ianitor's 2482A (a treemap "Space map" in Dossier, own task). The Space 
   the folders by clicking."), View > Space Map, and the right-click on a folder, a drive or a list's empty space. Clicking a
   folder's block goes into it, and the tab's folder follows (the address bar, Back and the history work as for any tab);
   Backspace goes up and stops at the top of the map; a folder outside the map turns the tab back into a list. A Colour
-  switch (folders / kinds of file, with a legend) and "Biggest Files", which lists the biggest named files below the
-  folder in the other panel, sorted by size (a result list, so they can be marked, copied or deleted there). While the map
+  switch (folders / kinds of file, with a legend). The biggest files are listed INSIDE a big box, never in the other
+  panel (the owner, same day: "you can right-click there and ask for the files to be listed. Only the biggest boxes have
+  room for that. Do NOT mix the other pane into this"): right-click > List the Biggest Files Here / Show the Folders
+  Again, offered only on boxes big enough to hold a list (`LIST_ROOM`). No command of the map touches the other panel. While the map
   shows, the panel has no cursor item and no targets: no command can act on the hidden list. A map tab comes back after a
   restart as its folder (no gdu runs at start-up).
 - **112B:** gdu only. Without gdu there is no map, and the command offers the download (Erlbon/gdu release; outside tools

@@ -2,6 +2,15 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-10#02 -- The Space map lists the biggest files inside its big boxes
+
+The owner, the same day: "you can right-click there and ask for the files to be listed. Only the biggest boxes have room
+for that. Do NOT mix the other pane into this."
+- A big box's right-click has List the Biggest Files Here: the box then shows its biggest files, one a line (the name below
+  the box's folder and the size), as many as fit, then how many more and what they hold. Show the Folders Again puts the
+  blocks back. Only boxes with room for a list offer it.
+- The Biggest Files button and the block menu's Show in the Other Panel are gone: the map never touches the other panel.
+
 ## 2026-12-10#01 -- The Space map (questions 110-113)
 
 A map of what fills a folder or a drive, as blocks as big as what they hold, in a tab of the panel (the owner, 2026-12-10:

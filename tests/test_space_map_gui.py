@@ -160,27 +160,40 @@ def test_the_colour_switch_and_its_legend(mapped):
     assert pane.map.colour_of(videos, 0) == space_map.KIND_COLOURS["Videos"]
 
 
-def test_biggest_files_are_listed_in_the_other_panel_biggest_first(mapped):
-    win, _d, left, right, *_ = mapped
-    win.left.map_pane.biggest_button.click()
-    pump(win, lambda: win.right.path.startswith("found:"))
-    m = win.right.model
-    names = [m.entry_at(r).name for r in range(m.entry_count()) if not m.is_up_row(r)]
-    assert names == ["big.iso", os.path.join("Videos", "film.mp4"), os.path.join("Videos", "Holiday", "beach.mkv"),
-                     os.path.join("Videos", "Holiday", "sea.mkv"), os.path.join("Docs", "book.pdf")]
-    assert "Biggest files in left" in win.right.tabs.tabText(win.right.tabs.currentIndex())
-
-
-def test_a_blocks_right_click(mapped, monkeypatch):
+def test_a_big_box_lists_its_biggest_files_inside_itself(mapped, monkeypatch):
+    """The owner, 2026-12-10: "you can right-click there and ask for the files to be listed. Only the biggest boxes have room
+    for that. Do NOT mix the other pane into this"."""
     win, _d, left, right, *_ = mapped
     pane = win.left.map_pane
+    right_tabs, right_path = win.right.tabs.count(), win.right.path
     menus = []
     monkeypatch.setattr(pane, "_popup", lambda menu, pos: menus.append(menu))
     click_block(pane, "Videos", Qt.MouseButton.RightButton, on_title=True)
-    assert [a.text() for a in menus[0].actions()] == ["Go Into", "Show in the Other Panel"]
-    menus[0].actions()[1].trigger()
-    pump(win, lambda: win.right.path == str(left / "Videos"))
-    assert win.left.is_map
+    assert [a.text() for a in menus[-1].actions()] == ["Go Into", "List the Biggest Files Here"]
+    menus[-1].actions()[1].trigger()
+    assert str(left / "Videos") in win.left.map_state().listed
+    assert blocks(pane, 1)[:3] == ["film.mp4", os.path.join("Holiday", "beach.mkv"), os.path.join("Holiday", "sea.mkv")]
+    assert "Holiday" not in blocks(pane, 1)                       # the list in place of the box's folders
+    click_block(pane, "film.mp4", Qt.MouseButton.RightButton)     # a listed file: the box's menu, no Go Into
+    assert [a.text() for a in menus[-1].actions()] == ["Show the Folders Again"]
+    menus[-1].actions()[0].trigger()
+    assert not win.left.map_state().listed and "Holiday" in blocks(pane, 1)
+    assert (win.right.tabs.count(), win.right.path) == (right_tabs, right_path)   # the other panel is never touched
+
+
+def test_a_small_box_has_no_room_for_a_list(mapped, monkeypatch):
+    win, *_ = mapped
+    pane = win.left.map_pane
+    menus = []
+    monkeypatch.setattr(pane, "_popup", lambda menu, pos: menus.append(menu))
+    pane.map.resize(200, 150)
+    pane.map.grab()
+    hit = next(h for h in pane.map.hits if h[4] == "Videos")
+    at = hit[0].topLeft() + QPointF(8, 8)
+    for kind in (QMouseEvent.Type.MouseButtonPress, QMouseEvent.Type.MouseButtonRelease):
+        QApplication.sendEvent(pane.map, QMouseEvent(kind, at, pane.map.mapToGlobal(at), Qt.MouseButton.RightButton,
+                                                     Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier))
+    assert [a.text() for a in menus[-1].actions()] == ["Go Into"]
 
 
 def test_read_faster_asks_for_administrator_and_reads_the_file_table(mapped, monkeypatch):
