@@ -86,16 +86,28 @@ without asking.
   status line are shaded as in Roda (`theme.brush`, `FusionEdges`); file lists stay flat; under the frost the bars go clear.
 
 ## Space map and fast search (the owner, 2026-12-10, questions 110-116; page C:\Temp\Claude\dossier-mft-spacemap\index.html)
-Follows Ianitor's 2482A (a treemap "Space map" in Dossier, own task). Not built yet.
+Follows Ianitor's 2482A (a treemap "Space map" in Dossier, own task). The Space map is built (2026-12-10#01,
+`core/spacemap.py`, `gui/space_map.py`); the fast search is not.
 - **110A:** the Space map first, then the fast search.
-- **111A:** its own window, as Ianitor's Disk space map (blocks, Colour switch folders/kinds, the biggest folders and files
-  beside it), from View > Space Map and a right-click on a folder or drive. The owner's note: "Give me a new button next to
-  flatten and summarize. I want to be able to traverse the folders by clicking." (a button beside the panel's Flatten and
-  Σ buttons; clicking a folder's block goes into it).
+- **111A, CORRECTED the same day (the owner):** ~~its own window~~ "I wanted to open in one of the panes, like a tab", then
+  "B, tab only shows the map. Leave the list, but have a button ... for listing the biggest files." So the map is a panel tab
+  ("Map: <folder>") whose list is replaced by the map: no lists beside it, no window of its own. Opened by the new button
+  beside Flatten and Σ (the owner's note: "Give me a new button next to flatten and summarize. I want to be able to traverse
+  the folders by clicking."), View > Space Map, and the right-click on a folder, a drive or a list's empty space. Clicking a
+  folder's block goes into it, and the tab's folder follows (the address bar, Back and the history work as for any tab);
+  Backspace goes up and stops at the top of the map; a folder outside the map turns the tab back into a list. A Colour
+  switch (folders / kinds of file, with a legend) and "Biggest Files", which lists the biggest named files below the
+  folder in the other panel, sorted by size (a result list, so they can be marked, copied or deleted there). While the map
+  shows, the panel has no cursor item and no targets: no command can act on the hidden list. A map tab comes back after a
+  restart as its folder (no gdu runs at start-up).
 - **112B:** gdu only. Without gdu there is no map, and the command offers the download (Erlbon/gdu release; outside tools
   are offered for download, never bundled, 2026-11-11).
-- **113C:** not administrator: gdu walks by default, and the window has a button "Read faster (asks for administrator)" that
-  reads the drive again from the $MFT.
+  The engine is pinned in `core/spacemap.py` (release, URL, sha256); the download goes to `tools` in the settings folder and
+  is kept only when its checksum matches. Off Windows the user is told to install gdu with the package manager (`gdu`,
+  `gdu-go` are both found on the PATH).
+- **113C:** not administrator: gdu walks by default, and the map tab has a button "Read Faster (asks for administrator)" that
+  reads the drive again from the $MFT (ShellExecute runas, no window; an elevated gdu cannot be stopped from Dossier and
+  ends on its own).
 - **114C:** the fast search uses Roda's RodaSearchHost over its pipe when it runs, Dossier's own read-only $MFT read (ported
   from Roda's MftReader) when Dossier already runs as administrator (the PE), and the walk otherwise.
 - **115A:** inside the Search window: when "Look in" is on an NTFS drive and a fast source is there, names, sizes and dates

@@ -613,6 +613,52 @@ def is_elevated() -> bool:
     return hasattr(os, "geteuid") and os.geteuid() == 0
 
 
+def run_as_admin(argv: list, cancel=None, timeout: float = 3600.0) -> Optional[int]:
+    """Run a console program through Windows' administrator prompt with no window and wait for it: its exit code, or None when
+    the prompt was answered No. ``cancel`` (polled) stops the waiting, not the program: an elevated program cannot be ended
+    from here, and gdu ends on its own. Windows only."""
+    if not IS_WINDOWS:
+        raise OSError("Only Windows asks for administrator rights this way.")
+    import ctypes
+    import subprocess
+    from ctypes import wintypes as w
+
+    class SHELLEXECUTEINFOW(ctypes.Structure):
+        _fields_ = [("cbSize", w.DWORD), ("fMask", ctypes.c_ulong), ("hwnd", w.HWND), ("lpVerb", w.LPCWSTR), ("lpFile", w.LPCWSTR),
+                    ("lpParameters", w.LPCWSTR), ("lpDirectory", w.LPCWSTR), ("nShow", ctypes.c_int), ("hInstApp", w.HINSTANCE),
+                    ("lpIDList", ctypes.c_void_p), ("lpClass", w.LPCWSTR), ("hkeyClass", w.HKEY), ("dwHotKey", w.DWORD),
+                    ("hIconOrMonitor", w.HANDLE), ("hProcess", w.HANDLE)]
+
+    info = SHELLEXECUTEINFOW()
+    info.cbSize = ctypes.sizeof(info)
+    info.fMask = 0x40 | 0x400                        # SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI
+    info.lpVerb = "runas"
+    info.lpFile = argv[0]
+    info.lpParameters = subprocess.list2cmdline(argv[1:])
+    info.lpDirectory = os.path.dirname(argv[0]) or None
+    info.nShow = 0                                   # SW_HIDE: only the prompt shows
+    shell32, kernel32 = ctypes.windll.shell32, ctypes.windll.kernel32
+    shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(SHELLEXECUTEINFOW)]
+    kernel32.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
+    kernel32.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
+    kernel32.CloseHandle.argtypes = [w.HANDLE]
+    if not shell32.ShellExecuteExW(ctypes.byref(info)):
+        if ctypes.GetLastError() == 1223:            # ERROR_CANCELLED: the prompt was answered No
+            return None
+        raise OSError(f"Could not ask for administrator rights: {ctypes.FormatError()}")
+    try:
+        waited = 0.0
+        while kernel32.WaitForSingleObject(info.hProcess, 250) == 0x102:      # WAIT_TIMEOUT: still at work
+            waited += 0.25
+            if (cancel is not None and getattr(cancel, "cancelled", False)) or waited > timeout:
+                return -1
+        code = w.DWORD()
+        kernel32.GetExitCodeProcess(info.hProcess, ctypes.byref(code))
+        return code.value
+    finally:
+        kernel32.CloseHandle(info.hProcess)
+
+
 def no_window_flags() -> int:
     """``creationflags`` for a console program started in the background: no black window flashes up on Windows (0 elsewhere)."""
     import subprocess

@@ -264,6 +264,7 @@ class MenusMixin:
         for a in (self._action("All Files Below This Folder", "Ctrl+Shift+B", self.show_all_files_below),
                   self._action("Quick Filter", "Ctrl+S", lambda: self.active.start_filter()),
                   self._action("Folder Sizes", "Alt+Shift+Return", self.calculate_folder_sizes),
+                  self._action("Space Map", None, self.space_map),
                   self._action("Refresh", "Ctrl+R", self.refresh)):
             view_menu.addAction(a)
         view_menu.addSeparator()
