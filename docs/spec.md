@@ -223,6 +223,7 @@ Two rules follow from O11 and O12. Sorting, rename-by-pattern, conflict handling
 - 2026-10-19: version 0.1 scope is fixed in `docs/review-and-plan.md` section 5.
 - 2026-10-19: the folder note (N1) is the last row of the panel's list and scrolls with it, like a README under a repository's file list; it is not a pinned pane. A faux Explorer view mode (single pane with tree) may come later as an extra; the dual-pane commander stays the core.
 - 2026-10-19 (correction by the owner): Dossier is a dual-pane orthodox commander. W4 commander mode is the core of 0.1, not Later; D2 in the review is reversed.
+- 2026-12-13 (owner): the faux Explorer view (one pane with a tree) is a goal, as an extra beside the dual-pane commander, for people who expect an Explorer. Try it first on Windows with Roda; later, check that Dossier runs on LiberNT and offer the view there.
 
 **Open questions**
 
