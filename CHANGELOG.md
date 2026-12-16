@@ -2,6 +2,11 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-16#04 -- Release 0.16
+
+- The release name is 0.16 (the owner, 2026-12-16); its notes are `docs/releases/v0.16.md`. It holds the Space map, Explorer mode,
+  `home://` and `trash://` on the command line, and a `SHA256SUMS` file. No Mac or Linux build.
+
 ## 2026-12-16#03 -- A release carries a SHA256SUMS file
 
 - The release build writes `dist/SHA256SUMS` (the hashes of `dossier-setup.exe` and `dossier.exe`) and the release tool publishes it
