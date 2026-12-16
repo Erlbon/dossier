@@ -2,6 +2,12 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-16#03 -- A release carries a SHA256SUMS file
+
+- The release build writes `dist/SHA256SUMS` (the hashes of `dossier-setup.exe` and `dossier.exe`) and the release tool publishes it
+  beside them. Roda's Spokes page downloads only a file its release lists there, so until a release has it Roda cannot add Dossier.
+  Nothing else changes for a release.
+
 ## 2026-12-16#02 -- This PC and the Trash on the command line (question 123A)
 
 - `dossier --explorer home://` opens the Home page and `dossier --explorer trash://` the Trash, as Roda asks for This PC and the

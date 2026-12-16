@@ -113,6 +113,21 @@ def test_github_actions_no_longer_release():
         assert not re.search(r"(?m)^\s*tags:", read(".github", "workflows", name)), name
 
 
+def test_the_release_lists_both_programs_in_a_SHA256SUMS_file_that_is_published(tmp_path):
+    import hashlib
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("release_check", os.path.join(ROOT, "tools", "release_check.py"))
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    (tmp_path / "dossier-setup.exe").write_bytes(b"setup")
+    (tmp_path / "dossier.exe").write_bytes(b"exe")
+    assert check.write_sums(str(tmp_path)) == ""
+    lines = (tmp_path / "SHA256SUMS").read_text(encoding="ascii").splitlines()
+    assert lines == [hashlib.sha256(b"setup").hexdigest() + "  dossier-setup.exe", hashlib.sha256(b"exe").hexdigest() + "  dossier.exe"]
+    assert "is missing" in check.write_sums(str(tmp_path / "nowhere"))
+    assert "dist/SHA256SUMS" in read("pyproject.toml") and "release_check.py sums" in read("build_release.bat")
+
+
 def test_a_release_number_already_released_under_another_build_is_refused():
     import importlib.util
     spec = importlib.util.spec_from_file_location("release_check", os.path.join(ROOT, "tools", "release_check.py"))

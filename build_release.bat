@@ -42,5 +42,10 @@ if errorlevel 1 (
     %PAUSE%
     exit /b 1
 )
-echo Done: dist\dossier.exe and dist\dossier-setup.exe
+python tools\release_check.py sums
+if errorlevel 1 (
+    %PAUSE%
+    exit /b 1
+)
+echo Done: dist\dossier.exe, dist\dossier-setup.exe and dist\SHA256SUMS
 %PAUSE%
