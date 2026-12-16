@@ -88,3 +88,11 @@ def test_cancelling_the_question_copies_nothing(explorer):
     key(win, Qt.Key.Key_F5)
     pump(win, timeout=0.3)
     assert not (there / "a.txt").exists()
+
+
+def test_roda_opens_this_pc_as_the_home_page(app, tmp_path):
+    win = MainWindow(settings_path=str(tmp_path / "s.ini"), start=("home://", None), dialogs=FakeDialogs(), mode="explorer")
+    win.show()
+    pump(win, lambda: win.left.is_home)
+    assert win.left.is_home
+    win.close()

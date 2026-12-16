@@ -190,6 +190,8 @@ def test_a_launcher_passes_folders_and_files_and_addresses(tmp_path):
     if os.sep == "/":
         assert L.folders_from_arguments([uri]) == [str(a)]
     assert L.folders_from_arguments([]) == []
+    assert L.folders_from_arguments(["--explorer", "home://"]) == ["home://"]                           # Roda's This PC
+    assert L.folders_from_arguments(["trash://", str(a)]) == ["trash://", str(a)]                       # Roda's Recycle Bin
 
 
 # the window --------------------------------------------------------------------------------------------------------------------------

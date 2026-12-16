@@ -2,6 +2,11 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-16#02 -- This PC and the Trash on the command line (question 123A)
+
+- `dossier --explorer home://` opens the Home page and `dossier --explorer trash://` the Trash, as Roda asks for This PC and the
+  Recycle Bin. Before, the command line ignored both and the window opened where it was left.
+
 ## 2026-12-16#01 -- Explorer mode (questions 117-123)
 
 One window, a second way to look: one panel with a folder tree beside it, for people who expect an Explorer, and for Roda's

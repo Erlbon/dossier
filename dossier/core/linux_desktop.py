@@ -334,9 +334,15 @@ def folders_from_arguments(args: list, isdir=os.path.isdir, isfile=os.path.isfil
     """The folders a launcher passed (``dossier ~/Music``, ``dossier file:///home/a/Music``, ``dossier notes.txt`` meaning its
     folder): at most two, the first for the left panel. Options and what does not exist are skipped."""
     from urllib.parse import unquote, urlparse
+    from .home import HOME_URL
+    from .trash import TRASH_URL
     out: list = []
     for arg in args:
         if not arg or arg.startswith("-"):
+            continue
+        if arg in (HOME_URL, TRASH_URL):                       # Roda opens This PC and the Recycle Bin this way (123A)
+            if arg not in out:
+                out.append(arg)
             continue
         if arg.startswith("file://"):
             arg = unquote(urlparse(arg).path)
