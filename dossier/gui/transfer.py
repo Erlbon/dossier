@@ -59,6 +59,9 @@ class TransferMixin:
         sources = self.active.targets()
         if not sources:
             return                                   # a busy window queues the operation
+        if self.explorer:                            # one panel: there is no other panel to copy into
+            self._explorer_transfer(move, sources)
+            return
         if self.other.loading:                       # its path is still the old folder: the files would land there
             self.dialogs.info("Copy" if not move else "Move", f"The other panel is still opening "
                               f"{self.other.pending_path}. Wait for it, or press Esc in that panel, and try again.")

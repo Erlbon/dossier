@@ -124,7 +124,7 @@ def main(argv=None) -> int:
     asked = folders_from_arguments(args)                   # `dossier ~/Music`, or a launcher's %F: the folders to show (none: as last time)
     start = (asked + [None, None])[:2] if asked else (None, None)
     window = MainWindow(settings_path=os.path.join(probe_folder, "dossier.ini") if probe_folder else None,    # a probe never uses yours
-                        start=tuple(start))
+                        start=tuple(start), mode="explorer" if "--explorer" in args else None)       # Roda starts Dossier this way
     window.show()
     if probe_folder:                               # tools/time_startup.py: say when the window is up and can be typed in, then close
         from PyQt6.QtCore import QTimer

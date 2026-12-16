@@ -70,7 +70,7 @@ class ToolsBarPlaceMixin:
             if places[name] == "bottom":
                 column.insertWidget(column.count() - 1, self.bar_widget(name))      # the last item is the status line
         for name in ("command", "fkeys"):
-            self.bar_widget(name).show()                                             # parentless for a moment: show again
+            self.bar_widget(name).setVisible(not self.explorer)                       # parentless for a moment: show again (not in Explorer mode)
         self.tools_bar.setVisible(str(self.settings.value("view/tools_bar", "true")).lower() == "true")
 
     def build_bar_place_menus(self, parent_menu) -> None:

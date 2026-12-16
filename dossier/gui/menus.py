@@ -21,6 +21,7 @@ from ..core import fkey_config, second_keys
 from ..core.platform import FILE_MANAGER_NAME
 from ..core.version import APP_NAME, APP_REPO_URL
 from . import fkeys, theme
+from .explorer_mode import mode_menu_entries
 
 
 def command_label(action: QAction) -> str:
@@ -288,7 +289,11 @@ class MenusMixin:
         self.act_sidebar.toggled.connect(self.set_sidebar_visible)
         bars.addAction(self.act_sidebar)
         self.build_bar_place_menus(bars)                   # their positions in the same submenu (menu check 105)
-        view_menu.addAction(self._action("Full Screen", None, self.toggle_full_screen))
+        window_menu = view_menu.addMenu("Window")          # View keeps to 16: the mode (Commander or Explorer) and Full Screen share one entry
+        for action in mode_menu_entries(self):
+            window_menu.addAction(action)
+        window_menu.addSeparator()
+        window_menu.addAction(self._action("Full Screen", None, self.toggle_full_screen))
 
     # Go -------------------------------------------------------------------------------------------------------------------------
     def _build_go_menu(self, go) -> None:

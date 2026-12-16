@@ -61,6 +61,7 @@ from .tools_bar import ToolsBarMixin
 from .view_modes import ViewModesMixin
 from .drop_handler import DragDropMixin
 from .file_colors import FileColorsMixin
+from .explorer_mode import ExplorerModeMixin
 from .folder_tree import FolderTreeMixin
 from .remote_edit import RemoteEditMixin
 from .transfer import TransferMixin
@@ -163,9 +164,9 @@ def about_html() -> str:
             "The full credits are in CREDITS.md.</p>")
 
 
-class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingModeMixin, RenameInPlaceMixin, LinuxDesktopMixin, EjectTrashMixin,FolderTreeMixin, FileColorsMixin, TransferMixin, RemoteEditMixin, FrostMixin, GlassViewMixin, KeysMixin, AutoRefreshMixin, GitAwarenessMixin, MetadataEditMixin, HealthMixin, SpaceMapMixin, QuarantineMixin, NewFromContentMixin, TabSetsMixin, CommandCompletionMixin, DatesLinksMixin, ViewModesMixin, ToolsBarMixin, ContextMenuMixin, DragDropMixin, LookMixin, ZipEditMixin, ArchiveCommandsMixin, CopySettingsMixin, AssistantMixin, OpenFilesMixin, MenusMixin, WheelMixin, ToolsBarPlaceMixin, TailnetMixin, TaildropMixin, CompareFoldersMixin, ServersMixin, DuplicatesMixin, EarlierVersionsMixin, FolderStatesMixin, FolderLayoutsMixin, FolderRulesMixin, QueueResumeMixin, PlannedMixin, ColumnsMixin, PropertiesMixin, SharingMixin, MountMixin, ChecksumMixin, MarksAndNotesMixin, SearchCommandMixin, BatchRenameMixin, OperationQueueMixin, StallLogMixin, ErrorLogMixin,GoingPlacesMixin, FolderSizesMixin, UnpackMixin, QMainWindow):
+class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingModeMixin, RenameInPlaceMixin, LinuxDesktopMixin, EjectTrashMixin,FolderTreeMixin, ExplorerModeMixin, FileColorsMixin, TransferMixin, RemoteEditMixin, FrostMixin, GlassViewMixin, KeysMixin, AutoRefreshMixin, GitAwarenessMixin, MetadataEditMixin, HealthMixin, SpaceMapMixin, QuarantineMixin, NewFromContentMixin, TabSetsMixin, CommandCompletionMixin, DatesLinksMixin, ViewModesMixin, ToolsBarMixin, ContextMenuMixin, DragDropMixin, LookMixin, ZipEditMixin, ArchiveCommandsMixin, CopySettingsMixin, AssistantMixin, OpenFilesMixin, MenusMixin, WheelMixin, ToolsBarPlaceMixin, TailnetMixin, TaildropMixin, CompareFoldersMixin, ServersMixin, DuplicatesMixin, EarlierVersionsMixin, FolderStatesMixin, FolderLayoutsMixin, FolderRulesMixin, QueueResumeMixin, PlannedMixin, ColumnsMixin, PropertiesMixin, SharingMixin, MountMixin, ChecksumMixin, MarksAndNotesMixin, SearchCommandMixin, BatchRenameMixin, OperationQueueMixin, StallLogMixin, ErrorLogMixin,GoingPlacesMixin, FolderSizesMixin, UnpackMixin, QMainWindow):
     def __init__(self, fs: Optional[FileSystem] = None, *, settings_path: Optional[str] = None, start=(None, None),
-                 dialogs=None, trasher=None, terminal_launcher=None, which=None) -> None:
+                 dialogs=None, trasher=None, terminal_launcher=None, which=None, mode: Optional[str] = None) -> None:
         super().__init__()
         self.elevated = is_elevated()
         self.setWindowTitle("Dossier")
@@ -266,6 +267,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         box.addWidget(self.status_row)
         self._shade_bottom_bars()
         self.setCentralWidget(central)
+        self.build_explorer()
         self._build_menus()
         self.apply_file_colors()
         self.apply_fkey_shortcuts()
@@ -331,6 +333,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self.act_sidebar.setChecked(self.sidebar_wanted())
         self._set_active(self.left)
         self.left.view.setFocus()
+        self.set_mode(mode or self.start_mode(), save=False)
         self._update_status()
 
     # setup ---------------------------------------------------------------------------
@@ -432,11 +435,15 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
             self._update_status()
 
     def switch_panel(self) -> None:
+        if self.explorer:
+            return
         target = self.other          # taken once: focusing it already makes it the active panel
         target.view.setFocus()
         self._set_active(target)
 
     def swap_panels(self) -> None:
+        if self.explorer:
+            return
         a, b = self.left.path, self.right.path
         self.left.set_folder(b)
         self.right.set_folder(a)

@@ -118,8 +118,9 @@ Follows Ianitor's 2482A (a treemap "Space map" in Dossier, own task). The Space 
 
 ## Explorer mode (the owner, 2026-12-16, questions 117-123, all as recommended; page C:\Temp\Claude\dossier-explorer-mode\index.html)
 Follows the 2026-12-13 spec line (the single-pane Explorer view is a goal) and the owner's pick that Roda starts Dossier as a
-separate program (not embedded, not rebuilt in WPF). NOT BUILT yet; Commander stays the core.
-- **117C:** both ways in. `dossier --explorer "<folder>"` opens a window as Explorer; plain `dossier` opens Commander; View > Mode >
+separate program (not embedded, not rebuilt in WPF). Dossier's side built in 2026-12-16#01 (`gui/explorer_mode.py`); Roda's
+side (121B, 122A) not built. Commander stays the core.
+- **117C:** both ways in. `dossier --explorer "<folder>"` opens a window as Explorer; plain `dossier` opens Commander; View > Window >
   Commander / Explorer switches a running window and is remembered for plain `dossier`. Roda always passes the option.
 - **118A:** Explorer mode is one panel with a folder tree beside it (new docked tree: today's tree is only a pop-up) and the list.
   The tree starts at This PC and shows the sidebar's places (pinned, servers, Trash). No preview pane in this build.
