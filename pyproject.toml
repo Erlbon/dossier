@@ -1,6 +1,6 @@
 [project]
 name = "dossier"
-version = "2026.12.10.2"
+version = "2026.12.16.3"
 description = "Multi-window file manager with a shared selection, Markdown notes and file metadata"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -33,6 +33,7 @@ exe = "dossier.exe"
 installer_app_id = "{C61A77AD-D4A2-44EB-8CFB-B15A58A735F3}"     # installer\dossier.iss AppId (a test keeps them equal)
 title = "{name} {release} (build {version})"
 notes = "docs/releases/v{release}.md"
+extra_assets = ["dist/SHA256SUMS"]                                # written by tools/release_check.py sums; Roda downloads only what it lists
 
 [tool.redactor-release.packages]
 windows-installer = "dist/dossier-setup.exe"

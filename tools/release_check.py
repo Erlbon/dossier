@@ -3,6 +3,7 @@
     python tools/release_check.py before    the RELEASE number is not released yet under another build, and its notes exist
     python tools/release_check.py after     the built programs start: the one-file exe and the installer's one-folder build report
                                             their version, list a folder and find every package; each declares its update channel
+    python tools/release_check.py sums      writes dist/SHA256SUMS for the two programs (published beside them: Roda checks downloads by it)
 
 These were steps of the old GitHub release workflow; the release tool builds and publishes on this PC now, and its gate tries the
 published release for real (redactor_common docs/update-framework.md).
@@ -76,8 +77,28 @@ def after() -> str:
             or try_program(os.path.join(dist, "dossier", "dossier.exe"), "windows-zip", listing=False))
 
 
+def write_sums(dist: str, names=("dossier-setup.exe", "dossier.exe")) -> str:
+    """Writes dist/SHA256SUMS for the programs a release publishes; Roda's Spokes page downloads only a file the release lists
+    there. "" when written, else what is missing."""
+    import hashlib
+    lines = []
+    for name in names:
+        path = os.path.join(dist, name)
+        if not os.path.isfile(path):
+            return f"{path} is missing"
+        with open(path, "rb") as f:
+            lines.append(f"{hashlib.file_digest(f, 'sha256').hexdigest()}  {name}\n")
+    with open(os.path.join(dist, "SHA256SUMS"), "w", encoding="ascii", newline="\n") as f:
+        f.writelines(lines)
+    return ""
+
+
+def sums() -> str:
+    return write_sums(os.path.join(ROOT, "dist"))
+
+
 def main(argv: list) -> int:
-    step = {"before": before, "after": after}.get(argv[1] if len(argv) > 1 else "")
+    step = {"before": before, "after": after, "sums": sums}.get(argv[1] if len(argv) > 1 else "")
     if step is None:
         print(__doc__)
         return 2

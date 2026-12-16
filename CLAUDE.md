@@ -116,6 +116,25 @@ Follows Ianitor's 2482A (a treemap "Space map" in Dossier, own task). The Space 
   come from the file table, and the window says so. Same result list.
 - **116A:** no deleted files in Dossier's search (RodaFind covers them in the PE).
 
+## Explorer mode (the owner, 2026-12-16, questions 117-123, all as recommended; page C:\Temp\Claude\dossier-explorer-mode\index.html)
+Follows the 2026-12-13 spec line (the single-pane Explorer view is a goal) and the owner's pick that Roda starts Dossier as a
+separate program (not embedded, not rebuilt in WPF). Dossier's side built in 2026-12-16#01 (`gui/explorer_mode.py`); Roda's
+side (121B, 122A) not built. Commander stays the core.
+- **117C:** both ways in. `dossier --explorer "<folder>"` opens a window as Explorer; plain `dossier` opens Commander; View > Window >
+  Commander / Explorer switches a running window and is remembered for plain `dossier`. Roda always passes the option.
+- **118A:** Explorer mode is one panel with a folder tree beside it (new docked tree: today's tree is only a pop-up) and the list.
+  The tree starts at This PC and shows the sidebar's places (pinned, servers, Trash). No preview pane in this build.
+- **119A:** no other panel. Ctrl+C/X/V, drag onto a folder in the tree or list, and F5/F6 ask "Copy to where?" with a folder
+  box. Tabs stay. Nothing is copied to a panel you cannot see.
+- **120A:** the F-key bar and the command line are hidden in Explorer mode and come back through a View switch; the F-keys keep
+  working as keys.
+- **121B (Roda side):** Explorer stays Roda's default file manager. Dossier is a pick in Roda's Settings (`FileManager`), shown
+  when Dossier is found; Roda adds `--explorer` only for Dossier. The default changes later, on the owner's word.
+- **122A (Roda side):** on a normal PC, Dossier is a part on Roda's Spokes page (Add, Update, Remove, from Dossier's GitHub release).
+- **123A:** Dossier handles This PC (its Home page, with the drives) and the Recycle Bin (its Trash); Roda keeps handing Control
+  Panel and the other Windows-only folders to Explorer.
+- Open, not asked: whether a second launch opens a new window or reuses the running one (Dossier's present behaviour unchecked).
+
 ## Menus (the owner, 2026-11-05, after the menu review)
 Each menu answers one question; a new command goes in the menu whose question it answers, at the end of the group it belongs to, never just at the bottom of Tools.
 - **File**: what can I do to the files under the cursor (open, view, edit, rename, copy, move, new, dates, links, delete, properties).

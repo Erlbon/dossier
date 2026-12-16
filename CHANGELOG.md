@@ -2,6 +2,31 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-16#03 -- A release carries a SHA256SUMS file
+
+- The release build writes `dist/SHA256SUMS` (the hashes of `dossier-setup.exe` and `dossier.exe`) and the release tool publishes it
+  beside them. Roda's Spokes page downloads only a file its release lists there, so until a release has it Roda cannot add Dossier.
+  Nothing else changes for a release.
+
+## 2026-12-16#02 -- This PC and the Trash on the command line (question 123A)
+
+- `dossier --explorer home://` opens the Home page and `dossier --explorer trash://` the Trash, as Roda asks for This PC and the
+  Recycle Bin. Before, the command line ignored both and the window opened where it was left.
+
+## 2026-12-16#01 -- Explorer mode (questions 117-123)
+
+One window, a second way to look: one panel with a folder tree beside it, for people who expect an Explorer, and for Roda's
+folders (the owner, 2026-12-13 and 2026-12-16).
+- `dossier --explorer "<folder>"` opens a window as Explorer; plain `dossier` opens Commander. View > Window > Commander /
+  Explorer switches a running window and is remembered for a plain start. The start option alone is not remembered.
+- Explorer mode hides the right panel, the F-key bar and the command line, and shows the sidebar (pinned folders, servers,
+  the Trash) and a folder tree from the drives down, with a This PC button above it for the Home page. A click in the tree
+  opens the folder; files dragged onto a folder in the tree are copied or moved as a drop onto a folder in the list.
+- F5 and F6 (and Ctrl+F5/F6) ask "Copy to where?" / "Move to where?": nothing goes into a panel you cannot see. Ctrl+C, Ctrl+X
+  and Ctrl+V work as before.
+- View's Full Screen moved into a "Window" submenu with the two modes (View keeps to 16 entries).
+- Not in this build: a preview pane (118A), Roda's side (121B, 122A).
+
 ## 2026-12-10#02 -- The Space map lists the biggest files inside its big boxes
 
 The owner, the same day: "you can right-click there and ask for the files to be listed. Only the biggest boxes have room

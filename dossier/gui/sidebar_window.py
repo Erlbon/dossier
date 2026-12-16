@@ -48,7 +48,7 @@ class SidebarMixin:
         self.sidebar.setVisible(on)
         if on:
             width = self.sidebar_width()
-            self.split.setSizes([width, max(1, self.split.width() - width)])
+            self.split.setSizes([width, 0, max(1, self.split.width() - width)])      # the middle one is Explorer mode's tree
             self.refresh_sidebar()
 
     def _remember_sidebar_width(self) -> None:
