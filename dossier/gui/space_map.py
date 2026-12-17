@@ -339,6 +339,9 @@ class MapPane(QWidget):
         layout.setContentsMargins(4, 4, 4, 2)
         layout.setSpacing(4)
         bar = QHBoxLayout()
+        self.up_button = self._button(chr(0x2191) + " ..", "Go up to the folder above", self.up)
+        bar.addWidget(self.up_button)
+        bar.addStretch(1)                                  # the up arrow stands left, as the list's ".." row does; the buttons stand right
         self.colour_button = self._button("Colour: Folders", "Switch the colours of the blocks between folders and kinds of file",
                                           self.switch_colour)
         self.read_button = self._button("Read Again", "Read the folder again with gdu", self.read_or_stop)
@@ -348,7 +351,6 @@ class MapPane(QWidget):
                                           lambda: self.host.read_space_map(self.state, elevated=True) if self.host else None)
         for b in (self.colour_button, self.read_button, self.faster_button):
             bar.addWidget(b)
-        bar.addStretch(1)
         layout.addLayout(bar)
         self.map = MapView()
         self.map.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -482,6 +484,12 @@ class MapPane(QWidget):
     def go_into(self, node) -> None:
         if node is not None and node.is_dir:
             self.go_to.emit(spacemap.node_path(spacemap.chain_end(node)))
+
+    def up(self) -> None:
+        """The arrow in the bar, as the list's ".." row: one folder up inside the map; above the map's own top the panel goes up and the
+        tab turns back into a list."""
+        if not self.go_up() and self.panel is not None:
+            self.panel.go_up()
 
     def go_up(self) -> bool:
         node = self.node()

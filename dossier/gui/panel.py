@@ -640,13 +640,13 @@ FRAME = 2                                   # width of the active panel's gold f
 
 
 class PanelTabBar(QTabBar):
-    """Folder tabs that draw themselves: rounded top corners, a clear gap between tabs, the current tab filled
+    """Folder tabs that draw themselves: top corners cut at 45 degrees, a clear gap between tabs, the current tab filled
     with the gold tint of the cursor row and outlined in gold, the others darker with a thin outline."""
 
     middle_clicked = pyqtSignal(int)     # a tab was middle-clicked: close it
     new_requested = pyqtSignal()         # double-click on the empty part of the bar
     layout_changed = pyqtSignal()        # the tabs moved or changed size: the outline around the current one must follow
-    RADIUS = 8
+    CUT = theme.CUT
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -701,10 +701,10 @@ class PanelTabBar(QTabBar):
             bottom = r.bottom() + 2
             path = QPainterPath()
             path.moveTo(r.left(), bottom)
-            path.lineTo(r.left(), r.top() + self.RADIUS)
-            path.quadTo(r.left(), r.top(), r.left() + self.RADIUS, r.top())
-            path.lineTo(r.right() - self.RADIUS, r.top())
-            path.quadTo(r.right(), r.top(), r.right(), r.top() + self.RADIUS)
+            path.lineTo(r.left(), r.top() + self.CUT)            # the top corners are cut, as Roda's boxes are (126B)
+            path.lineTo(r.left() + self.CUT, r.top())
+            path.lineTo(r.right() - self.CUT, r.top())
+            path.lineTo(r.right(), r.top() + self.CUT)
             path.lineTo(r.right(), bottom)
             fill = QPainterPath(path)
             fill.closeSubpath()
@@ -798,16 +798,16 @@ class PanelOutline(QWidget):
         r = tabs.tab_outline(current).translated(origin.x(), origin.y()).adjusted(0.5, 0.5, -0.5, 0)   # the line sits on whole pixels
         left, right, bottom = inset + 0.5, panel.width() - inset - 0.5, panel.height() - inset - 0.5
         edge = panel.body.y() + 0.5                                  # the top edge of the box, where the tabs rest
-        radius = tabs.RADIUS
+        cut = tabs.CUT
         path = QPainterPath()
         path.moveTo(left, bottom)
         path.lineTo(left, edge)
         if r.left() > left + 0.01:
             path.lineTo(r.left(), edge)
-        path.lineTo(r.left(), r.top() + radius)
-        path.quadTo(r.left(), r.top(), r.left() + radius, r.top())
-        path.lineTo(r.right() - radius, r.top())
-        path.quadTo(r.right(), r.top(), r.right(), r.top() + radius)
+        path.lineTo(r.left(), r.top() + cut)
+        path.lineTo(r.left() + cut, r.top())
+        path.lineTo(r.right() - cut, r.top())
+        path.lineTo(r.right(), r.top() + cut)
         path.lineTo(r.right(), edge)
         if r.right() < right - 0.01:
             path.lineTo(right, edge)
@@ -1244,6 +1244,7 @@ class Panel(QFrame):
             f"#pathbarbox QToolButton{{color:{text};border:1px solid {text};border-radius:6px;"
             f"padding:1px 6px;background:transparent;font-weight:{look.weight()};}}"
             f"#pathbarbox QToolButton::menu-indicator{{image:none;}}"
+            f"#pathbarbox QToolButton#drivechip{{border:none;}}"            # CutChip draws its own cut outline
             f"#pathbarbox QToolButton#homebtn{{border:none;padding:1px 3px;}}"
             f"#pathbarbox QToolButton#crumb{{border:none;border-radius:4px;padding:1px 4px;}}"
             f"#pathbarbox QToolButton#crumb:hover{{background:rgba(0,0,0,60);}}"

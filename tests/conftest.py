@@ -72,6 +72,18 @@ def _patient_listings(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _platform_font_for_the_tests(monkeypatch):
+    """The first theme applied loads Roda's fonts and makes Jost the program's font. The offscreen platform has no fixed-width font of its
+    own, so with Jost loaded the notepad's block selection and the column fitting change under the tests. Here the program keeps the
+    platform's font; the test of the fonts runs in a process of its own."""
+    try:
+        from dossier.gui import look
+    except ImportError:                          # no Qt in this environment
+        return
+    monkeypatch.setattr(look, "_fonts_installed", True)
+
+
+@pytest.fixture(autouse=True)
 def _zoom_jumps_unless_a_test_asks(request, monkeypatch):
     """Zoom, fit and 1:1 glide in the viewers (93A); tests read the zoom straight after a key, so here it jumps. A test of the glide
     is marked ``glides``."""

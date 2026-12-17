@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFontComboBox, QFormLayout, QGroupBox,
-                             QLabel, QPushButton, QVBoxLayout)
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFontComboBox, QFormLayout, QGroupBox,
+                             QLabel, QPushButton, QToolTip, QVBoxLayout)
 
 from . import look
 from .owned_dialog import OwnedDialog
@@ -104,6 +104,11 @@ class LookMixin:
         v = read_look(self.settings)
         look.set_bold(v["bold_lists"], v["bold_bars"])
         look.apply_font(v["font_family"], v["font_size"])
+        small = look.small(QApplication.font())             # Roda sets the status line, the sidebar headings and tooltips in Atkinson
+        for label in (self.status, self.build_label):
+            label.setFont(small)
+        QToolTip.setFont(small)
+        self.sidebar.set_heading_font(small)
         for panel in (self.left, self.right):
             panel.restyle()
             panel.model.refresh_all()

@@ -6,14 +6,44 @@ this module so the model and the panels can ask without knowing the window; the 
 """
 from __future__ import annotations
 
+import os
 from typing import Optional
 
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QFontDatabase
 from PyQt6.QtWidgets import QApplication
 
 bold_lists = True
 bold_bars = True
 _default: Optional[QFont] = None
+_fonts_installed = False
+font_ids: list = []                            # what Qt's font database gave the loaded files (a test removes them again)
+
+FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+TEXT_FAMILY = "Jost"
+SMALL_FAMILY = "Atkinson Hyperlegible Next"    # Roda sets text of 11 pixels and below in it: Jost's I and l look alike
+
+
+def install_roda_fonts(app: QApplication) -> None:
+    """Load Roda's two fonts (Jost and Atkinson Hyperlegible Next, SIL OFL, in ``gui/fonts``) and make Jost the program's font, with the
+    system's own behind it for characters Jost lacks. Once; if a file will not load the system font stays."""
+    global _fonts_installed, _default, font_ids
+    if _fonts_installed:
+        return
+    _fonts_installed = True
+    font_ids = [QFontDatabase.addApplicationFont(os.path.join(FONTS, n)) for n in sorted(os.listdir(FONTS)) if n.endswith(".ttf")]
+    if not font_ids or -1 in font_ids:
+        return
+    font = QFont(app.font())
+    font.setFamilies([TEXT_FAMILY, font.family()])
+    app.setFont(font)
+    _default = QFont(font)
+
+
+def small(font: QFont) -> QFont:
+    """``font`` in Atkinson Hyperlegible Next, for the text Roda sets that way: the status line, headings and tooltips."""
+    small_font = QFont(font)
+    small_font.setFamilies([SMALL_FAMILY, *font.families()])
+    return small_font
 
 
 def weight() -> str:

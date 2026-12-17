@@ -1,6 +1,6 @@
 [project]
 name = "dossier"
-version = "2026.12.16.4"
+version = "2026.12.17.1"
 description = "Multi-window file manager with a shared selection, Markdown notes and file metadata"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -46,4 +46,4 @@ markers = ["short_nav_budget: the panel gets its real 0.15 s to list a folder be
            "glides: zoom, fit and 1:1 glide as in use (93A); elsewhere the tests make them jump"]
 
 [tool.setuptools.package-data]
-dossier = ["gui/icons/*/*.svg", "gui/icons/*/*.txt", "gui/icons/*/*.json", "gui/appicon/*.svg", "gui/appicon/*.ico", "gui/appicon/*.png"]
+dossier = ["gui/icons/*/*.svg", "gui/icons/*/*.txt", "gui/icons/*/*.json", "gui/appicon/*.svg", "gui/appicon/*.ico", "gui/appicon/*.png", "gui/fonts/*.ttf", "gui/fonts/*.txt"]

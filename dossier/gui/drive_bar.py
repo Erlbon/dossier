@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from PyQt6.QtCore import QObject, QPoint, Qt, pyqtSignal
+from PyQt6.QtCore import QObject, QPoint, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import QHBoxLayout, QMenu, QPushButton, QToolButton, QWidget
 
 from ..core.drives import Drive, drive_of, list_drives, usage_async
@@ -21,6 +22,20 @@ from .models import human_size
 from ..core.eject import can_eject
 
 STYLES = ("menu", "strip")
+
+
+class CutChip(QToolButton):
+    """The drive button in the address row: its outline is cut at 45 degrees, as Roda draws its boxes (126B). ``outline`` is the colour."""
+
+    outline: Optional[str] = None
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if self.outline:
+            p = QPainter(self)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setPen(QPen(QColor(self.outline), 1))
+            p.drawPath(theme.chamfer(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)))
 
 
 class DriveBar(QObject):
@@ -42,7 +57,7 @@ class DriveBar(QObject):
         self._strip_row.setContentsMargins(4, 3, 4, 3)
         self._strip_row.setSpacing(4)
 
-        self.chip = QToolButton()
+        self.chip = CutChip()
         self.chip.setObjectName("drivechip")
         self.chip.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.chip.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
@@ -135,6 +150,7 @@ class DriveBar(QObject):
     def set_chip_color(self, color: Optional[str]) -> None:
         """The chip sits on the address bar, which is solid gold when its panel is active."""
         self._chip_color = color
+        self.chip.outline = color
         self._refresh_current()
 
     def _refresh_current(self) -> None:
