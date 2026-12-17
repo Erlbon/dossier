@@ -2,6 +2,11 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-17#02 -- Release 0.17
+
+- The release name is 0.17 (the owner, 2026-12-17); its notes are `docs/releases/v0.17.md`. It holds the Roda look of build
+  2026-12-17#01. No Mac or Linux build by hand.
+
 ## 2026-12-17#01 -- The Roda look (questions 124-129)
 
 - **Roda's two fonts** ship inside Dossier (`gui/fonts`, SIL Open Font License, listed in CREDITS.md): Jost is the program's font and
