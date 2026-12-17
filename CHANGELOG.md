@@ -2,6 +2,20 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-17#01 -- The Roda look (questions 124-129)
+
+- **Roda's two fonts** ship inside Dossier (`gui/fonts`, SIL Open Font License, listed in CREDITS.md): Jost is the program's font and
+  Atkinson Hyperlegible Next sets the status line, the sidebar headings and tooltips. A font chosen in Settings still wins.
+- **Cut edges** on the folder tabs, the drive button and the push buttons, as Roda draws its boxes (45 degrees, 5 pixels).
+- **A double line** on the menu bar, the programs bar and the status line.
+- **Roda's scrollbars everywhere:** 18 pixels wide, no arrow buttons, a rounded see-through thumb.
+- **The Space map** has an up arrow at the left of its bar, like the list's ".." row, and its buttons at the right. Above the map's
+  own top the arrow goes up a folder and the tab turns back into a list (Backspace there still stays).
+- **The sidebar shows every section of the Home page,** in its order: drives with their names and free space, Places (your folders
+  and the Trash), Pinned, Network, Servers, Tailnet. A Tailnet device opens as it does on the Home page.
+- Tried in an offscreen render and the tests of the sidebar, theme, look and Space map; not looked at on a real screen, not at
+  175 percent scale, and the installer was not rebuilt. Windows keeps its own title bar (128A).
+
 ## 2026-12-16#04 -- Release 0.16
 
 - The release name is 0.16 (the owner, 2026-12-16); its notes are `docs/releases/v0.16.md`. It holds the Space map, Explorer mode,

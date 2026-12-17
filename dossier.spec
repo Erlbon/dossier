@@ -38,6 +38,7 @@ a = Analysis(
     datas=[
         ("dossier/gui/icons", "dossier/gui/icons"),          # the Tabler and Lucide icon sets
         ("dossier/gui/appicon", "dossier/gui/appicon"),      # the program's own icon
+        ("dossier/gui/fonts", "dossier/gui/fonts"),          # Roda's two fonts (Jost, Atkinson Hyperlegible Next)
         ("README.md", "."),
         ("CHANGELOG.md", "."),
         ("CREDITS.md", "."),

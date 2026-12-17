@@ -12,7 +12,7 @@ with ``APP_VERSION``. The release tool (``python -m redactor_common.release publ
 from __future__ import annotations
 
 APP_NAME = "Dossier"
-APP_VERSION = "2026-12-16#04"
+APP_VERSION = "2026-12-17#01"
 RELEASE = "0.16"
 APP_REPO_URL = "https://github.com/Erlbon/dossier"
 

@@ -74,6 +74,7 @@ from .typing_mode import TypingModeMixin
 from .wheel_settings import WheelMixin
 from .tools_bar_place import ToolsBarPlaceMixin
 from .bar_grip import BarGrip
+from .bar_rule import BarRule
 from . import fkeys
 from .app_settings import open_settings
 from ..core import fkey_config
@@ -265,10 +266,12 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self.status_row = QWidget()                              # a widget, so a Metal theme can shade it as a bar (109A)
         self.status_row.setLayout(status_row)
         box.addWidget(self.status_row)
+        BarRule(self.status_row, at_top=False)                   # Roda's double line, 127A
         self._shade_bottom_bars()
         self.setCentralWidget(central)
         self.build_explorer()
         self._build_menus()
+        BarRule(self.menuBar())
         self.apply_file_colors()
         self.apply_fkey_shortcuts()
         self.second_key_guard = SecondKeyGuard(self)

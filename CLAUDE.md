@@ -135,6 +135,20 @@ side (121B, 122A) not built. Commander stays the core.
   Panel and the other Windows-only folders to Explorer.
 - Open, not asked: whether a second launch opens a new window or reuses the running one (Dossier's present behaviour unchecked).
 
+## The Roda look (the owner, 2026-12-17, questions 124-129; page C:\Temp\Claude\dossier-roda-look\index.html; built in 2026-12-17#01)
+The owner: "more tightly Roda-like. Use the same fonts, cut edges and feel like embedded". Colours stay as they are (2026-10-20).
+- **124B:** the whole of Dossier (both modes, viewer, notepad, dialogs), not Explorer mode only.
+- **125A:** Jost and Atkinson Hyperlegible Next ship in `gui/fonts` (SIL OFL, listed in CREDITS.md). Jost is the program's font (the
+  chosen font in Settings still wins); Atkinson sets the status line, the sidebar headings and tooltips (Roda: 11 px and below).
+- **126B:** cut edges (45 degrees, `theme.CUT` = 5 px) on the tabs, the drive button and the push buttons; the address row, list,
+  tree and sidebar stay square. Qt cannot cut a corner in a style sheet, so these are painted (`theme.chamfer`).
+- **127A:** Roda's double line (`gui/bar_rule.py`) on the menu bar, the programs bar and the status line.
+- **128A:** Windows' own title bar and frame stay.
+- **129A:** the sidebar shows every section of the Home page in Home's order (Drives with name and free space, Places, Pinned,
+  Network, Servers, Tailnet, the Trash).
+- Scrollbars (the owner's words, no card): Roda's (`Themes\Default.xaml`): 18 px wide, no arrow buttons, no track colour, a rounded
+  grey thumb 3 px in. Space map: an up arrow at the left of its bar like the list's ".." row, the buttons at the right.
+
 ## Menus (the owner, 2026-11-05, after the menu review)
 Each menu answers one question; a new command goes in the menu whose question it answers, at the end of the group it belongs to, never just at the bottom of Tools.
 - **File**: what can I do to the files under the cursor (open, view, edit, rename, copy, move, new, dates, links, delete, properties).

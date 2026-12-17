@@ -5,8 +5,10 @@ from __future__ import annotations
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QMenu, QSplitter
 
+from ..core.drives import disk_usage
 from ..core.eject import can_eject
 from .background import run_in_background
+from .models import human_size
 from .sidebar import DEFAULT_WIDTH, SideList, build_sidebar_entries, short_title
 
 
@@ -69,13 +71,20 @@ class SidebarMixin:
 
         def work(progress, cancel):
             try:
-                return build_sidebar_entries(self.home_provider)
+                groups = build_sidebar_entries(self.home_provider)
+                free = {}
+                for _heading, entries in groups:
+                    for e in entries:
+                        usage = disk_usage(e.path) if e.kind in ("fixed", "removable") else None    # local disks only: a share can hang
+                        if usage:
+                            free[e.path] = f"{human_size(usage[1])} free of {human_size(usage[0])}"
+                return groups, free
             except Exception:                           # a failing drive list leaves the sidebar as it was; it is not worth a box
                 return None
 
-        def done(groups) -> None:
-            if groups is not None and self.sidebar.isVisibleTo(self):
-                self.sidebar.set_groups(groups)
+        def done(result) -> None:
+            if result is not None and self.sidebar.isVisibleTo(self):
+                self.sidebar.set_groups(result[0], free=result[1])
 
         def ended() -> None:
             self._sidebar_reading = False
@@ -94,6 +103,8 @@ class SidebarMixin:
             self.open_trash(panel, new_tab)                 # the Mac's Trash is Finder's
         elif entry.kind == "server":
             self.open_server(entry.path, new_tab, panel)    # connects first, as from the Home page
+        elif entry.kind == "tailnet":
+            self._home_action(entry.path)                   # a device of the tailnet opens as Enter on the Home page does
         elif new_tab or panel._locked_here():
             panel.new_tab(entry.path)
         else:

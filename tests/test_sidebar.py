@@ -60,17 +60,20 @@ def test_hidden_by_default_and_view_menu_shows_it_and_remembers(world):
         again.close()
 
 
-def test_lists_pins_drives_and_the_trash_from_the_home_data(world):
+def test_lists_every_section_of_the_home_page_in_its_order(world):
     win, drive, folder, other, tmp = world
     win.home_provider.servers = lambda: [ServerItem("Box", "sftp://u@h/", "u@h")]
     win.act_sidebar.setChecked(True)
     ready(win, "server")
     kinds = [k for k, _n in shown(win)]
-    assert kinds == ["pin", "fixed", "removable", "server", "trash"]
+    assert kinds[:2] == ["fixed", "removable"] and kinds[-3:] == ["trash", "pin", "server"]
+    assert kinds[2:-3] and set(kinds[2:-3]) == {"place"}          # the user's own folders stand between the drives and the Trash
     names = [n for _k, n in shown(win)]
-    assert names[0] == "other" and names[-1] == TRASH_TITLE
+    assert names[0].endswith("Data") and names[-3] == TRASH_TITLE and names[-2] == "other"     # a drive keeps its label (129A)
     headings = [h for h, _es in win.sidebar.groups]
-    assert headings == ["Pinned", "Drives", "Servers", ""]
+    assert headings == ["Drives", "Places", "Pinned", "Servers"]
+    first = win.sidebar.item(1)                            # item 0 is the heading
+    assert "Data" in first.text() and win.sidebar.free.get(win.sidebar.entries()[0].path, "free of") in first.text()
 
 
 def test_a_click_opens_in_the_active_panel_and_follows_the_active_panel(world):

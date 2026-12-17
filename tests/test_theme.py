@@ -93,6 +93,29 @@ def test_the_active_tab_is_the_big_gold_and_the_others_a_dark_gold(tokens):
     assert c["active_line"] != c["active_fill"] and c["inactive_line"] != c["inactive_fill"]   # an outline you can see
 
 
+def test_a_scrollbar_is_roda_wide_with_no_arrow_buttons():
+    from PyQt6.QtCore import QRect, Qt
+    from PyQt6.QtWidgets import QStyle, QStyleOptionSlider
+    style = theme.FusionEdges("Fusion")
+    S, C = QStyle.SubControl, QStyle.ComplexControl
+    assert style.pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent) == 18
+    option = QStyleOptionSlider()
+    option.orientation, option.rect = Qt.Orientation.Vertical, QRect(0, 0, 18, 200)
+    option.minimum, option.maximum, option.pageStep, option.sliderPosition = 0, 100, 100, 0
+    assert style.subControlRect(C.CC_ScrollBar, option, S.SC_ScrollBarAddLine).isEmpty()
+    assert style.subControlRect(C.CC_ScrollBar, option, S.SC_ScrollBarSubLine).isEmpty()
+    assert style.subControlRect(C.CC_ScrollBar, option, S.SC_ScrollBarSlider) == QRect(0, 0, 18, 100)
+    option.sliderPosition = 100
+    assert style.subControlRect(C.CC_ScrollBar, option, S.SC_ScrollBarSlider) == QRect(0, 100, 18, 100)
+
+
+def test_a_chamfered_box_has_its_corners_cut_off():
+    from PyQt6.QtCore import QPointF, QRectF
+    box = theme.chamfer(QRectF(0, 0, 20, 10), 5)
+    assert box.boundingRect() == QRectF(0, 0, 20, 10)
+    assert not box.contains(QPointF(0.5, 0.5)) and box.contains(QPointF(10, 5))
+
+
 def test_mix_blends_between_two_colours():
     assert theme.mix("#000000", "#ffffff", 0.0) == "#ffffff"
     assert theme.mix("#000000", "#ffffff", 1.0) == "#000000"

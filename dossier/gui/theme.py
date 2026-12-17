@@ -14,12 +14,12 @@ from typing import Optional
 
 import os
 
-from PyQt6.QtCore import QFileSystemWatcher, QObject, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QFileSystemWatcher, QObject, QRect, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QLinearGradient, QPainterPath, QPalette, QPen
-from PyQt6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleOptionMenuItem
+from PyQt6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleOptionMenuItem, QStyleOptionSlider
 
 from ..core import roda
-from . import frost
+from . import frost, look
 
 LIGHT = {
     "bg": "#ffffff", "fg": "#1d2330", "dim": "#636b7d", "line": "#d9dde7", "card": "#f5f6fa",
@@ -144,6 +144,21 @@ def vertical_gradient(top: float, bottom: float, stops) -> QLinearGradient:
     return g
 
 
+CUT = 5          # Roda's cut corner (126B): a box has its corners cut at 45 degrees, this many pixels along each side
+
+
+def chamfer(r: QRectF, cut: float = CUT) -> QPainterPath:
+    """``r`` with every corner cut at 45 degrees, as Roda draws its boxes (never more than half the shorter side)."""
+    c = max(0.0, min(cut, r.width() / 2, r.height() / 2))
+    path = QPainterPath()
+    path.moveTo(r.left() + c, r.top())
+    for x, y in ((r.right() - c, r.top()), (r.right(), r.top() + c), (r.right(), r.bottom() - c), (r.right() - c, r.bottom()),
+                 (r.left() + c, r.bottom()), (r.left(), r.bottom() - c), (r.left(), r.top() + c)):
+        path.lineTo(x, y)
+    path.closeSubpath()
+    return path
+
+
 def tab_colors(t: Optional[dict] = None) -> dict:
     """The folder tabs. The current tab and the address field that belongs to it are solid highlight colour in the
     active panel and a darker shade of it in the other panel. In Light and Dark the highlight is gold and every tab that
@@ -237,14 +252,79 @@ class FusionEdges(QProxyStyle):
             painter.drawLine(r.right(), r.top() + 3, r.right(), r.bottom() - 3)     # the divider between two columns
             painter.drawLine(r.left(), r.bottom(), r.right(), r.bottom())
             return
-        if element == E.CE_PushButtonBevel and brush() and self._shaded_button(option, widget):
-            self._raised_button(option, painter, widget)
+        if element == E.CE_PushButtonBevel and self._shaded_button(option, widget):
+            if brush():
+                self._raised_button(option, painter, widget)
+            else:
+                self._cut_button(option, painter, widget)
             return
         super().drawControl(element, option, painter, widget)
 
+    def _cut_button(self, option, painter, widget) -> None:
+        """A push button of a flat theme (Light, Dark): Fusion's own fill, with the corners cut off and a cut outline (126B)."""
+        r = QRectF(option.rect)
+        painter.save()
+        painter.setClipPath(chamfer(r.adjusted(0.5, 0.5, -0.5, -0.5)))
+        super().drawControl(QStyle.ControlElement.CE_PushButtonBevel, option, painter, widget)
+        painter.restore()
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing)
+        painter.setPen(QPen(option.palette.color(QPalette.ColorRole.Mid), 1))
+        painter.drawPath(chamfer(r.adjusted(0.5, 0.5, -0.5, -0.5)))
+        painter.restore()
+
+    # Roda's scrollbar (Roda's Default.xaml): 18 wide, no arrow buttons, no track colour, a thumb 3 px in from its edges with rounded corners
+    # and a see-through grey fill.
+    SCROLL_EXTENT = 18
+    SCROLL_THUMB_MIN = 24
+
+    def pixelMetric(self, metric, option=None, widget=None) -> int:
+        if metric == QStyle.PixelMetric.PM_ScrollBarExtent:
+            return self.SCROLL_EXTENT
+        return super().pixelMetric(metric, option, widget)
+
+    def subControlRect(self, control, option, subcontrol, widget=None) -> QRect:
+        if control != QStyle.ComplexControl.CC_ScrollBar or not isinstance(option, QStyleOptionSlider):
+            return super().subControlRect(control, option, subcontrol, widget)
+        S = QStyle.SubControl
+        r = option.rect
+        vertical = option.orientation == Qt.Orientation.Vertical
+        length = r.height() if vertical else r.width()
+        span = option.maximum - option.minimum
+        size = length if span <= 0 else min(length, max(self.SCROLL_THUMB_MIN, round(length * option.pageStep / (span + option.pageStep))))
+        start = QStyle.sliderPositionFromValue(option.minimum, option.maximum, option.sliderPosition, length - size, option.upsideDown)
+
+        def part(a: int, b: int) -> QRect:                      # from ``a`` to ``b`` along the bar, across its whole width
+            return QRect(r.x(), r.y() + a, r.width(), b - a) if vertical else QRect(r.x() + a, r.y(), b - a, r.height())
+        if subcontrol == S.SC_ScrollBarGroove:
+            return QRect(r)
+        if subcontrol == S.SC_ScrollBarSlider:
+            return part(start, start + size)
+        if subcontrol == S.SC_ScrollBarSubPage:
+            return part(0, start)
+        if subcontrol == S.SC_ScrollBarAddPage:
+            return part(start + size, length)
+        return QRect()                                          # no arrow buttons
+
+    def drawComplexControl(self, control, option, painter, widget=None) -> None:
+        if control != QStyle.ComplexControl.CC_ScrollBar or not isinstance(option, QStyleOptionSlider):
+            super().drawComplexControl(control, option, painter, widget)
+            return
+        if option.maximum <= option.minimum:
+            return
+        S = QStyle.SubControl
+        over = bool(option.state & QStyle.StateFlag.State_MouseOver and option.activeSubControls & S.SC_ScrollBarSlider)
+        thumb = QRectF(self.subControlRect(control, option, S.SC_ScrollBarSlider, widget)).adjusted(3, 3, -3, -3)
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing)
+        painter.setBrush(QColor(128, 128, 128, 0x66 if over else 0x44))
+        painter.setPen(QPen(QColor(0, 0, 0, 0x44 if over else 0x55), 1))
+        painter.drawRoundedRect(thumb.adjusted(0.5, 0.5, -0.5, -0.5), 5, 5)
+        painter.restore()
+
     @staticmethod
     def _shaded_button(option, widget) -> bool:
-        """Every push button in a brushed theme, except flat ones that did not ask for it (the function keys ask)."""
+        """Every push button, except flat ones that did not ask for it (the function keys ask, in a brushed theme)."""
         flat = bool(option.features & option.ButtonFeature.Flat) if hasattr(option, "features") else False
         return not flat or bool(widget is not None and widget.property("brushed"))
 
@@ -260,8 +340,7 @@ class FusionEdges(QProxyStyle):
         else:
             stops = b["raised"]
         r = QRectF(option.rect).adjusted(1.5, 1.5, -1.5, -1.5)
-        path = QPainterPath()
-        path.addRoundedRect(r, 3, 3)
+        path = chamfer(r)
         painter.save()
         painter.setRenderHint(painter.RenderHint.Antialiasing)
         painter.fillPath(path, vertical_gradient(r.top(), r.bottom(), stops))
@@ -408,6 +487,7 @@ class ThemeManager(QObject):
         global _current, _current_name
         _current_name = self.theme_name()
         _current = dict(THEMES[_current_name])
+        look.install_roda_fonts(self.app)          # the viewer, the notepad and the main window all come through here
         self.app.setStyle(FusionEdges("Fusion"))   # draws from the palette alone, immune to native dark-mode quirks
         self.app.setPalette(build_palette(_current))
         self.changed.emit()

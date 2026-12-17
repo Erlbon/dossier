@@ -24,6 +24,7 @@ from . import icon_set, theme
 from .owned_dialog import OwnedDialog
 from .background import run_in_background
 from .bar_grip import BarGrip
+from .bar_rule import BarRule
 
 PROGRAM_EXTENSIONS = (".exe", ".com", ".bat", ".cmd", ".lnk", ".ps1", ".msi", ".appref-ms", ".jar", ".py", ".sh")
 
@@ -415,6 +416,7 @@ class ToolsBar(QWidget):
         self.grip.dragging.connect(self.drag_moved.emit)
         self.grip.dropped.connect(self.drag_dropped.emit)
         self.setMinimumHeight(30)
+        self.rule = BarRule(self)
         self.restyle()
 
     def sizeHint(self):
@@ -426,6 +428,8 @@ class ToolsBar(QWidget):
     def set_place(self, place: str) -> None:
         """Where the bar sits decides which edge it draws: a line under it, above it, or none (in the menu bar's row)."""
         self.place = place
+        self.rule.setVisible(place != "menu_row")         # in the menu bar's row the menu bar's own line is enough
+        self.rule.set_edge(place != "bottom")
         self.setMinimumHeight(0 if place == "menu_row" else 30)
         self.restyle()
 

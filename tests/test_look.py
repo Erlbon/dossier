@@ -50,6 +50,25 @@ def test_nothing_stored_means_bold_everywhere_and_the_system_font(world):
     assert read_look(win.settings) == DEFAULTS and look.bold_lists and look.bold_bars
 
 
+def test_roda_fonts_are_loaded_and_jost_is_the_program_font():
+    """In a process of its own: loading fonts changes the metrics every later test in this one would measure."""
+    import subprocess
+    import sys
+    code = (
+        "import os; os.environ['QT_QPA_PLATFORM']='offscreen'\n"
+        "from PyQt6.QtWidgets import QApplication\n"
+        "from PyQt6.QtGui import QFontDatabase\n"
+        "from dossier.gui import look, theme\n"
+        "app = QApplication([])\n"
+        "theme.ThemeManager(app, 'light').apply()\n"
+        "fams = QFontDatabase.families()\n"
+        "assert look.TEXT_FAMILY in fams and look.SMALL_FAMILY in fams, fams\n"
+        "assert QApplication.font().family() == look.TEXT_FAMILY, QApplication.font().family()\n"
+        "assert look.small(QApplication.font()).families()[0] == look.SMALL_FAMILY\n")
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+
+
 def test_bold_in_the_lists_can_be_switched_off_and_on(world, monkeypatch):
     win, d, left, *_ = world
     (left / "folder").mkdir()

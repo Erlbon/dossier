@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QToolButton, QWidget
 
 from ..core.eject import can_eject
@@ -16,8 +17,11 @@ from ..core.filetypes import DRIVE_ICONS
 from ..core.home import HomeProvider, build_entries
 from . import icon_set, theme
 
-DRIVE_KINDS = ("fixed", "removable", "optical", "other", "network")
-SECTIONS = (("Pinned", ("pin",)), ("Drives", DRIVE_KINDS), ("Servers", ("server",)), ("", ("trash",)))
+LOCAL_KINDS = ("fixed", "removable", "optical", "other")
+DRIVE_KINDS = LOCAL_KINDS + ("network",)
+# every section of the Home page, in its order (129A)
+SECTIONS = (("Drives", LOCAL_KINDS), ("Places", ("place", "trash")), ("Pinned", ("pin",)), ("Network", ("network", "netloc")),
+            ("Servers", ("server",)), ("Tailnet", ("tailnet",)))
 ENTRY_ROLE = Qt.ItemDataRole.UserRole
 DEFAULT_WIDTH = 170
 
@@ -59,6 +63,12 @@ class SideList(QListWidget):
         self.itemClicked.connect(self._clicked)
         self.customContextMenuRequested.connect(self._menu)
         self.groups: list = []
+        self.free: dict = {}                       # drive path -> "646.5 M free of 951.6 G", read on a thread
+        self.heading_font = None
+
+    def set_heading_font(self, font) -> None:
+        self.heading_font = font
+        self.set_groups(self.groups)
 
     def entry_of(self, item) -> Optional[object]:
         return item.data(ENTRY_ROLE) if item is not None else None
@@ -73,15 +83,16 @@ class SideList(QListWidget):
         if entry is not None:
             self.place_menu.emit(entry, self.viewport().mapToGlobal(pos))
 
-    def set_groups(self, groups: list, ejectable: Callable[[object], bool] = lambda e: can_eject(e.path, e.kind)) -> None:
+    def set_groups(self, groups: list, ejectable: Callable[[object], bool] = lambda e: can_eject(e.path, e.kind), free: Optional[dict] = None) -> None:
         self.groups = groups
+        self.free = free if free is not None else self.free
         self.clear()
         fg, dim, accent = theme.current()["fg"], theme.current()["dim"], theme.current()["accent"]
         for heading, entries in groups:
             if heading:
                 head = QListWidgetItem(heading.upper())
                 head.setFlags(Qt.ItemFlag.NoItemFlags)
-                font = head.font()
+                font = QFont(self.heading_font or head.font())
                 font.setPointSizeF(max(7.0, font.pointSizeF() * 0.8))
                 head.setFont(font)
                 self.addItem(head)
@@ -95,7 +106,10 @@ class SideList(QListWidget):
             name, color = "trash", dim
         else:
             name, color = DRIVE_ICONS.get(entry.kind, "database"), dim
-        item = QListWidgetItem(icon_set.icon(name, color), short_title(entry) if entry.kind in DRIVE_KINDS else entry.name)
+        title = entry.name
+        if self.free.get(entry.path) and entry.kind in LOCAL_KINDS:
+            title += "\n" + self.free[entry.path]
+        item = QListWidgetItem(icon_set.icon(name, color), title)
         item.setData(ENTRY_ROLE, entry)
         item.setToolTip(entry.detail or entry.path)
         self.addItem(item)

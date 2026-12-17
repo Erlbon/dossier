@@ -140,6 +140,19 @@ def test_a_click_goes_into_the_folder_and_the_panel_follows(mapped):
     assert panel.path == str(left)
 
 
+def test_the_arrow_goes_up_and_above_the_top_the_tab_is_a_list_again(mapped):
+    win, _d, left, *_ = mapped
+    panel, pane = win.left, win.left.map_pane
+    assert pane.up_button.x() < pane.colour_button.x() < pane.read_button.x()      # the arrow stands left, the buttons right of it
+    click_block(pane, "Videos")
+    pump(win, lambda: panel.path == str(left / "Videos"))
+    pane.up_button.click()
+    pump(win, lambda: panel.path == str(left))
+    assert panel.is_map
+    pane.up_button.click()                                                          # above the map's own top: the list's ".." row
+    pump(win, lambda: panel.path == os.path.dirname(str(left)) and not panel.is_map)
+
+
 def test_a_folder_outside_the_map_turns_the_tab_into_a_list(mapped):
     win, _d, _left, right, *_ = mapped
     panel = win.left
