@@ -21,7 +21,7 @@ import zipfile
 from dataclasses import dataclass
 from typing import BinaryIO, Optional
 
-from .platform import IS_MACOS, IS_WINDOWS, no_window_flags
+from .platform import IS_MACOS, IS_WINDOWS, find_program, no_window_flags
 
 SEVEN_ZIP_MAGIC = b"7z\xbc\xaf\x27\x1c"
 RAR_MAGICS = (b"Rar!\x1a\x07\x00", b"Rar!\x1a\x07\x01\x00")
@@ -209,7 +209,7 @@ def _seven_zip_folders() -> list:
 def find_seven_zip() -> Optional[str]:
     """7-Zip's or NanaZip's command-line program, or None."""
     for name in _SEVEN_ZIP_NAMES:
-        found = shutil.which(name)
+        found = find_program(name)
         if found:
             return found
     for folder in _seven_zip_folders():

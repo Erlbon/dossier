@@ -11,6 +11,9 @@ the same name are told apart is the owner's choice:
 
 Nothing is changed; ``core/sync.py`` turns the answer into plans. It runs on a thread: ``progress(stage, done, total)`` is called now and
 then and the ``CancelToken`` stops it between items. Links are not followed.
+
+An item whose other side could not be read, or is a link there, is ``not_compared``: nothing is known to be missing, so ``sync.py``
+does nothing about it (a mirror would delete everything opposite a folder that could not be opened).
 """
 from __future__ import annotations
 
@@ -21,11 +24,11 @@ from .progress import CancelToken, check
 from .vfs import Entry, FileSystem, natural_key
 
 BY = (("size_time", "Size and time"), ("size", "Size only"), ("content", "Content (reads the files)"))
-ONLY_LEFT, ONLY_RIGHT, LEFT_NEWER, RIGHT_NEWER, DIFFERENT, TYPE, SAME = (
-    "only_left", "only_right", "left_newer", "right_newer", "different", "type", "same")
+ONLY_LEFT, ONLY_RIGHT, LEFT_NEWER, RIGHT_NEWER, DIFFERENT, TYPE, NOT_COMPARED, SAME = (
+    "only_left", "only_right", "left_newer", "right_newer", "different", "type", "not_compared", "same")
 STATUS_TEXT = {ONLY_LEFT: "Only on the left", ONLY_RIGHT: "Only on the right", LEFT_NEWER: "Newer on the left",
                RIGHT_NEWER: "Newer on the right", DIFFERENT: "Different, same time", TYPE: "File on one side, folder on the other",
-               SAME: "Same"}
+               NOT_COMPARED: "Not compared: the other side is a link or could not be read", SAME: "Same"}
 CHUNK = 1024 * 1024
 HOUR = 3600.0
 
@@ -130,15 +133,18 @@ def compare_trees(fs: FileSystem, left_root: str, right_root: str, *, recursive:
     while stack:
         check(cancel)
         rel = stack.pop()
-        sides = []
+        sides, unread, links = [], [], []
         for root in (left_root, right_root):
             here = fs.join(root, *rel.split("/")) if rel else root
             try:
-                listing = {fold(e.name): e for e in fs.list(here) if not e.is_link}
+                found = fs.list(here)
+                unread.append(False)
             except OSError:
                 result.unreadable += 1
-                listing = {}
-            sides.append(listing)
+                found = []
+                unread.append(True)
+            sides.append({fold(e.name): e for e in found if not e.is_link})
+            links.append({fold(e.name) for e in found if e.is_link})
         left, right = sides
         for key in sorted(set(left) | set(right), key=natural_key):
             check(cancel)
@@ -161,7 +167,9 @@ def compare_trees(fs: FileSystem, left_root: str, right_root: str, *, recursive:
                         continue
                 result.rows.append(Row(path, l, r, status))
             else:
-                result.rows.append(Row(path, l, r, ONLY_LEFT if l is not None else ONLY_RIGHT))
+                other = 1 if l is not None else 0
+                known = not unread[other] and key not in links[other]
+                result.rows.append(Row(path, l, r, NOT_COMPARED if not known else ONLY_LEFT if l is not None else ONLY_RIGHT))
             if result.scanned % 200 == 0:
                 progress("Comparing the folders", result.scanned, 0)
     progress("Comparing the folders", result.scanned, result.scanned)

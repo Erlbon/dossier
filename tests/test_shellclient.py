@@ -172,6 +172,18 @@ def test_an_empty_file_an_existing_exclusive_file_and_a_missing_file(shell):
 
 
 @needs_sh
+def test_a_twin_is_empty_and_keeps_the_owner_or_is_refused(shell):
+    (shell.tmp / "app.conf").write_bytes(b"port=1")
+    shell.make_like(f"{shell.root}/app.conf", f"{shell.root}/twin")
+    assert (shell.tmp / "twin").read_bytes() == b"" and (shell.tmp / "app.conf").read_bytes() == b"port=1"
+    real = shell.run
+    listed = b"-rw-r--r-- 1 33 33 6 Jan  5  2023 app.conf\n-rw-r--r-- 1 1000 1000 0 Jan  5  2023 twin\n"
+    shell.run = lambda command, **kw: (listed, 0) if command.startswith("ls -ldn") else real(command, **kw)
+    with pytest.raises(PermissionError):
+        shell.make_like(f"{shell.root}/app.conf", f"{shell.root}/twin")
+
+
+@needs_sh
 def test_two_threads_can_share_the_shell(shell):
     r = shell.root
     (shell.tmp / "f.bin").write_bytes(os.urandom(300_000))

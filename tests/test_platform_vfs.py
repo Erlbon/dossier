@@ -68,3 +68,17 @@ def test_undecodable_name_does_not_break_listing(tmp_path):
     assert len(names) == 1
     assert "\ufffd" in names[0]
     assert decode_name(os.fsencode("plain")) == "plain"
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="only Windows looks in the current folder first")
+def test_a_program_in_the_current_folder_is_never_taken_for_the_real_one(tmp_path, monkeypatch):
+    from dossier.core.platform import find_program
+    here, there = tmp_path / "downloads", tmp_path / "bin"
+    for folder in (here, there):
+        folder.mkdir()
+        (folder / "git.exe").write_bytes(b"")
+    monkeypatch.chdir(here)
+    monkeypatch.setenv("PATH", ".;" + str(tmp_path / "empty"))
+    assert find_program("git") is None
+    monkeypatch.setenv("PATH", '"' + str(there) + '"')
+    assert find_program("git") == find_program("git.exe") == str(there / "git.exe")

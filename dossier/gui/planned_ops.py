@@ -124,7 +124,8 @@ class PlannedMixin:
                 plan = plan.resolve(Resolution.OVERWRITE_IF_NEWER, self.fs)          # an older file is replaced, a newer one stays
             elif entry.keep and entry.skip_same:
                 plan = plan.resolve(Resolution.OVERWRITE, self.fs)                   # missing or changed: what changed is replaced
-            plan = self._settle(plan)                                                 # blocking problems and (rule "ask") conflicts
+            # blocking problems and (rule "ask") conflicts; a run with another rule asks nothing (decided 2026-11-11)
+            plan = self._settle(plan, permanent_told=entry.rerun_rule() != "ask")
             if plan is None:
                 self._finish_planned(entry, "not run", todo, ran=False)
                 return

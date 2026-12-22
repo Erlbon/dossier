@@ -9,12 +9,11 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from .platform import IS_WINDOWS, IS_MACOS, no_window_flags
+from .platform import IS_WINDOWS, IS_MACOS, find_program, no_window_flags
 
 TIMEOUT = 5.0
 
@@ -47,7 +46,7 @@ class Device:
 
 def find_tailscale() -> str:
     """The path of the ``tailscale`` command, or an empty string."""
-    found = shutil.which("tailscale")
+    found = find_program("tailscale")
     if found:
         return found
     candidates = []

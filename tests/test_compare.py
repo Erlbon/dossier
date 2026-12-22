@@ -1,6 +1,7 @@
 """Comparing two folders and synchronising them (core): what is reported, what each mode does, and that the plans really make them alike."""
 import os
 import shutil
+from dataclasses import replace as dc_replace
 
 import pytest
 
@@ -112,7 +113,7 @@ def test_two_files_are_compared_to_the_first_different_byte(pair):
     assert cmp.same_content(fs, a, c) and not cmp.same_content(fs, a, b) and not cmp.same_content(fs, a, str(left / "nope"))
 
 
-def test_a_cancel_stops_the_walk_and_a_missing_side_counts_as_empty(pair, tmp_path):
+def test_a_cancel_stops_the_walk_and_a_missing_side_is_not_taken_for_an_empty_one(pair, tmp_path):
     left, right = pair
     for i in range(5):
         put(left / f"f{i}", b"x")
@@ -121,7 +122,7 @@ def test_a_cancel_stops_the_walk_and_a_missing_side_counts_as_empty(pair, tmp_pa
     with pytest.raises(Cancelled):
         cmp.compare_trees(fs, str(left), str(right), cancel=token)
     r = cmp.compare_trees(fs, str(left), str(tmp_path / "gone"))
-    assert r.count("only_left") == 5 and r.unreadable == 1
+    assert r.count("not_compared") == 5 and r.count("only_left") == 0 and r.unreadable == 1
 
 
 # the modes -----------------------------------------------------------------------------------------------------------------------
@@ -202,3 +203,21 @@ def test_a_chosen_subset_is_all_that_runs(pair, tmp_path):
         execute(p, fs, trasher=trash(tmp_path))
     assert (right / "two.txt").exists() and not (right / "one.txt").exists()
     assert sync.build_plans(fs, str(left), str(right), []) == []
+
+
+def test_a_mirror_never_deletes_what_is_opposite_a_folder_that_could_not_be_read_or_a_link(pair, monkeypatch):
+    left, right = pair
+    put(left / "locked" / "a.txt", b"a")
+    put(right / "locked" / "a.txt", b"a")
+    put(right / "linked.txt", b"good")
+    put(right / "extra.txt", b"extra")
+    put(left / "linked.txt", b"good")
+    real = LocalFileSystem.list
+
+    def listing(self, path):
+        if path == str(left / "locked"):
+            raise PermissionError(13, "denied", path)
+        return [dc_replace(e, is_link=True) if e.path == str(left / "linked.txt") else e for e in real(self, path)]
+    monkeypatch.setattr(LocalFileSystem, "list", listing)
+    r = cmp.compare_trees(fs, str(left), str(right))
+    assert {k: v for k, v in kinds(r.rows, "mirror_right").items() if v != "nothing"} == {"extra.txt": "delete_right"}

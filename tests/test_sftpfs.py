@@ -242,3 +242,10 @@ def test_a_move_within_one_server_renames_and_a_move_to_the_server_copies_then_r
     local.write_bytes(b"l")
     result = execute(plan_move(router, [str(local)], url("/inbox")), router, trasher=bin_to(tmp_path))
     assert not result.failed and (router.sftp.folder / "inbox" / "l.txt").read_bytes() == b"l" and not local.exists()
+
+
+def test_a_twin_is_an_empty_file_beside_the_other_with_its_permissions(remote):
+    (remote.folder / "app.conf").write_bytes(b"port=1")
+    assert remote.make_twin(url("/app.conf"), url("/app.conf.dossier-part"))
+    assert (remote.folder / "app.conf.dossier-part").read_bytes() == b"" and (remote.folder / "app.conf").read_bytes() == b"port=1"
+    assert (remote.folder / "app.conf.dossier-part").stat().st_mode == (remote.folder / "app.conf").stat().st_mode

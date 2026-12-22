@@ -291,7 +291,7 @@ def test_enter_on_an_archive_nobody_can_read_says_what_helps_and_does_not_crash(
 # NanaZip (2026-11-06): a 7-Zip fork from the Store, found by none of 7-Zip's names when its "7z" alias is off -----------------------
 def test_nanazip_is_found_by_its_own_command_names(monkeypatch):
     for name in ("NanaZipC", "K7C"):
-        monkeypatch.setattr(archives.shutil, "which", lambda n, want=name: f"C:/Apps/{want}.exe" if n == want else None)
+        monkeypatch.setattr(archives, "find_program", lambda n, want=name: f"C:/Apps/{want}.exe" if n == want else None)
         monkeypatch.setattr(archives, "_seven_zip_folders", lambda: [])
         assert archives.find_seven_zip() == f"C:/Apps/{name}.exe"
 
@@ -301,7 +301,7 @@ def test_nanazip_is_found_in_the_store_alias_folder_even_off_the_path(monkeypatc
     aliases = tmp_path / "Microsoft" / "WindowsApps"
     aliases.mkdir(parents=True)
     (aliases / "NanaZipC.exe").write_bytes(b"")                  # an app execution alias is an empty file to Python
-    monkeypatch.setattr(archives.shutil, "which", lambda n: None)
+    monkeypatch.setattr(archives, "find_program", lambda n: None)
     monkeypatch.setattr(archives, "_PROGRAM_FOLDERS", ())         # this computer may have a real 7-Zip there
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     assert archives.find_seven_zip() == str(aliases / "NanaZipC.exe")

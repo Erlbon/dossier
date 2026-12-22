@@ -136,3 +136,14 @@ def test_keep_rules_and_the_groups_that_would_lose_everything(tmp_path):
     assert dup.groups_left_empty(r.groups, [e.path for e in first.files]) == [first]
     assert dup.groups_left_empty(r.groups, dup.extras(r.groups, "oldest")) == []                  # the keep rule never removes a group
     assert len(dup.extras(r.groups, "newest")) == sum(len(g.files) - 1 for g in r.groups)
+
+
+def test_one_file_reached_by_two_names_is_not_a_duplicate_of_itself(tmp_path):
+    """Two hard links, as a junction or a mapped drive would give: deleting the "copy" frees nothing, or takes the only one."""
+    first = put(tmp_path / "a" / "only.bin", b"DATA" * 1000)
+    (tmp_path / "b").mkdir()
+    os.link(first, tmp_path / "b" / "only.bin")
+    assert dup.find_duplicates(fs, [str(tmp_path)]).groups == []
+    put(tmp_path / "c" / "copy.bin", b"DATA" * 1000)
+    (group,) = dup.find_duplicates(fs, [str(tmp_path)]).groups
+    assert len(group.files) == 2                                                 # the real copy, and one name of the other

@@ -8,7 +8,9 @@ that the window cannot do and nothing is done differently.
 
 - **Preview first.** Everything that changes files has `--dry-run`: it prints the plan (each step, the size) and does nothing.
 - **Nothing is overwritten** unless `--on-conflict overwrite` says so (`copy` and `move`). What is deleted, or replaced, goes to the
-  recycle bin; `delete --permanent` is the one way to delete for good, and it says so by name.
+  recycle bin; `--permanent` is the one way to delete for good, and it says so by name. Where there is no recycle bin (a network
+  drive, a USB stick), `delete`, `dups --delete` and `compare --sync mirror_*` refuse without it. `--on-conflict overwrite` and `--sync` still
+  replace older files there, with a warning that these are gone for good.
 - **Results** are text on stdout. With `--json` there is **one JSON document** on stdout and nothing else there, so a script can parse
   it: `{"command": ..., "results": [...], "warnings": [...], "errors": [...]}` and the summary of the command. Progress and warnings go to
   stderr (`-q` silences them). `--output FILE` writes the result to a file that is complete when the program ends (use this when a
@@ -52,11 +54,11 @@ nothing is overwritten. `newer` replaces only a file that is older. `--verify` r
 
 ### delete
 
-`dossier delete path... [--permanent] [--dry-run]` deletes files and folders to the recycle bin. `--permanent` deletes for good.
+`dossier delete path... [--permanent] [--dry-run]` deletes files and folders to the recycle bin. `--permanent` deletes for good; without it, an item where there is no recycle bin is refused.
 
 ### dups
 
-`dossier dups folder... [--min-size S] [--name N] [--keep oldest|newest|shortest] [--delete] [--dry-run]` finds files with exactly the
+`dossier dups folder... [--min-size S] [--name N] [--keep oldest|newest|shortest] [--delete] [--permanent] [--dry-run]` finds files with exactly the
 same content (by size, then the first and last 64 KB, then the whole file, so a reported group really is identical). Several folders find
 what is in both. Each group shows the copy that stays (`keep`) and the others (`extra`). `--delete` moves the extras to the recycle bin;
 one copy of every group always stays; `--dry-run` shows what would be deleted.
@@ -106,11 +108,12 @@ the junk files (only those: empty folders and dead links are offered one by one 
 ### compare
 
 `dossier compare left right [--by size_time|size|content] [--no-subfolders] [--tolerance SECONDS] [--exact-hour] [--same] [--sync MODE]
-[--dry-run]` lists the differences between two folders: `only-left`, `only-right`, `left-newer`, `right-newer`, `different` (same time,
+[--permanent] [--dry-run]` lists the differences between two folders: `only-left`, `only-right`, `left-newer`, `right-newer`, `different` (same time,
 different content) and `type-differs` (a file against a folder). `--tolerance` is how close two times must be to count as the same
 (default 2 seconds); a difference of exactly one hour (summer time on FAT drives) is ignored unless `--exact-hour`. `--same` lists the files that
 are alike too. `--sync` makes the folders alike, in a direction: `update_right`, `update_left`, `both`, `mirror_right`, `mirror_left`
-(the mirror modes also delete what is only on the other side, to the recycle bin). Combine with `--dry-run` to see the plan first.
+(the mirror modes also delete what is only on the other side, to the recycle bin). An item whose other side is a link or could not be
+read is `not-compared` and always left alone; the exit code is then 1. Combine with `--dry-run` to see the plan first.
 
 ### mcp
 

@@ -32,7 +32,7 @@ from typing import Optional
 from urllib.parse import quote, unquote, urlparse
 from xml.etree import ElementTree
 
-from .sftp_proto import EXCL_FLAG, FAILURE, NO_SUCH_FILE, PERMISSION_DENIED, S_IFDIR, S_IFREG, WRITE_FLAG, Attrs, Name, SftpError, error_for
+from .sftp_proto import ATTR_SIZE, EXCL_FLAG, FAILURE, NO_SUCH_FILE, PERMISSION_DENIED, S_IFDIR, S_IFREG, WRITE_FLAG, Attrs, Name, SftpError, error_for
 
 DAV = "{DAV:}"
 MAX_REPLY = 64 * 1024 * 1024
@@ -128,7 +128,7 @@ def _parse_multistatus(data: bytes) -> list:
         if not href:
             continue
         path = unquote(urlparse(href).path) or "/"
-        attrs = Attrs(perm=S_IFREG | 0o644, flags=1 | 4 | 8)
+        attrs = Attrs(perm=S_IFREG | 0o644, flags=4 | 8)          # ATTR_SIZE only when the reply says it
         for propstat in response.findall(f"{DAV}propstat"):
             if " 200 " not in " " + (propstat.findtext(f"{DAV}status") or "200") + " ":
                 continue
@@ -140,7 +140,7 @@ def _parse_multistatus(data: bytes) -> list:
                 attrs.perm = S_IFDIR | 0o755
             length = prop.findtext(f"{DAV}getcontentlength")
             if length and length.strip().isdigit():
-                attrs.size = int(length)
+                attrs.size, attrs.flags = int(length), attrs.flags | ATTR_SIZE
             modified = prop.findtext(f"{DAV}getlastmodified")
             if modified:
                 try:
@@ -331,7 +331,12 @@ class DavClient:
         found = self._propfind(path, 0)
         if not found:
             raise error_for(NO_SUCH_FILE, "no such file", path)
-        return next((a for p, a in found if p == want), found[0][1])
+        attrs = next((a for p, a in found if p == want), found[0][1])
+        if attrs.is_file and not attrs.flags & ATTR_SIZE:                  # the property is optional: ask for the file's own header
+            length = self.request("HEAD", path).header("content-length")
+            if length and length.isdigit():
+                attrs.size, attrs.flags = int(length), attrs.flags | ATTR_SIZE
+        return attrs
 
     def listdir(self, path: str) -> list:
         base = path if path == "/" else path.rstrip("/")
@@ -386,6 +391,8 @@ class DavClient:
                 attrs = self.stat(path)
                 if attrs.is_dir:
                     raise error_for(NO_SUCH_FILE, "it is a folder", path)
+                if not attrs.flags & ATTR_SIZE:                            # read as empty, a copy of it would be an empty file
+                    raise SftpError(FAILURE, "the server does not say how big this file is, so it cannot be read safely", path)
                 self._handles[handle] = {"path": path, "temp": None, "size": attrs.size}
             return handle
 
