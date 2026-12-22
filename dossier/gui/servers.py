@@ -155,6 +155,15 @@ class ConnectionDialog(OwnedDialog):
         cloud = kind in servers.CLOUD
         for widget in (self.client_id, self.client_secret):
             self._form.setRowVisible(widget, cloud)
+        if kind == servers.RCLONE:
+            for widget in (self.host, self.secure, self.port, self.user, self.commands, self.remember):
+                self._form.setRowVisible(widget, False)
+            self._form.setRowVisible(self._key_row, False)
+            self.type_note.setText("OneDrive, Dropbox, S3, Backblaze B2 and about 60 more, through the free program rclone. The next step asks "
+                                   "which service and its settings; most open your browser to sign in. Start in is a folder of the service.")
+            self.note.setText("Nothing is contacted until you open the service. Dossier keeps the sign-in in its own settings folder, "
+                              "encrypted; the key is in the system's password store.")
+            return
         if cloud:
             for widget in (self.host, self.secure, self.port, self.user, self.start_dir):
                 self._form.setRowVisible(widget, False)
@@ -204,6 +213,10 @@ class ConnectionDialog(OwnedDialog):
     def connection(self) -> servers.Connection:
         nextcloud = self.protocol.currentData() == servers.NEXTCLOUD
         user = self.user.text().strip()
+        if self._kind() == servers.RCLONE:                                   # no host or user: its name in Dossier's rclone file comes from its id
+            host = self.base.host if self.base.protocol == servers.RCLONE and self.base.host else "rc-" + self.base.id[:8]
+            return servers.Connection(self.name.text().strip(), host, "", servers.DEFAULT_PORT, servers.RCLONE, "", self.start_dir.text().strip(),
+                                      self.read_only.isChecked(), False, self.base.id, True, "", "", "", False, self.base.service)
         if self._kind() in servers.CLOUD:                                    # no host or user: the connection is named by its id
             host = self.base.host if self.base.protocol in servers.CLOUD and self.base.host else "gd-" + self.base.id[:8]
             return servers.Connection(self.name.text().strip(), host, "", servers.DEFAULT_PORT, self._kind(), "", "", self.read_only.isChecked(),
@@ -381,7 +394,7 @@ class ServersMixin:
     def server_fs(self, conn: servers.Connection):
         """The file system that holds the sessions of this kind of connection."""
         return {"scp": self.fs.scp, "webdav": self.fs.dav, "ftp": self.fs.ftp, "opds": self.fs.opds,
-                "subsonic": self.fs.subsonic, "gdrive": self.fs.gdrive}.get(conn.protocol, self.fs.sftp)
+                "subsonic": self.fs.subsonic, "gdrive": self.fs.gdrive, "rclone": self.fs.rclone}.get(conn.protocol, self.fs.sftp)
 
     def server_connected(self, conn: servers.Connection) -> bool:
         return self.server_fs(conn).connected(conn.authority())
@@ -419,6 +432,9 @@ class ServersMixin:
             self.dialogs.info("Add a Server", f"{new.authority()} is already on the Home page.")
             return
         self._keep_client_secret(new, dlg)
+        if new.protocol == servers.RCLONE:                            # the service is asked next, and the connection saved when rclone has made it
+            self.add_cloud_service(new)
+            return
         self._save_connections(items + [new])
         self._say(f"Added {new.name} to the Home page")
 
@@ -450,6 +466,8 @@ class ServersMixin:
             return
         self.disconnect_server(conn)
         servers.forget_password(conn)
+        if conn.protocol == servers.RCLONE:
+            self.forget_cloud_service(conn)
         self._save_connections([c for c in self.connections() if c.id != conn.id])
         self._say(f"Removed {conn.name} from the Home page")
 
@@ -497,6 +515,9 @@ class ServersMixin:
             return
         if conn.protocol in servers.CLOUD:
             self._connect_cloud(conn, then)
+            return
+        if conn.protocol == servers.RCLONE:
+            self.connect_cloud_service(conn, then)
             return
         if conn.protocol in servers.WEB:
             saved = servers.get_password(conn) if conn.save_password else ""
@@ -733,7 +754,7 @@ class ServersMixin:
         connection is closed on a thread, so a server that stopped answering never keeps the window on the screen."""
         for link in list(self._links.values()):
             sshlink.end_link(link)
-        for fs in (self.fs.sftp, self.fs.scp, self.fs.dav, self.fs.ftp, self.fs.opds, self.fs.subsonic, self.fs.gdrive):
+        for fs in (self.fs.sftp, self.fs.scp, self.fs.dav, self.fs.ftp, self.fs.opds, self.fs.subsonic, self.fs.gdrive, self.fs.rclone):
             for authority in list(fs.sessions):
                 fs.drop(authority, wait=False)
         self._links.clear()

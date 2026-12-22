@@ -19,9 +19,12 @@ PROTOCOLS = (("sftp", "SFTP (the server's file service, over SSH)"),
              ("ftp", "FTP or FTPS (the old file transfer service)"),
              ("opds", "OPDS (a book catalogue: Calibre, Calibre-Web, Kavita, Komga; read-only)"),
              ("subsonic", "Subsonic (a music server: Navidrome, Airsonic, Gonic; read-only)"),
-             ("gdrive", "Google Drive (you sign in with your Google account in the browser)"))
-NAMES = {"sftp": "SFTP", "scp": "SCP", "webdav": "WebDAV", "ftp": "FTP", "opds": "OPDS", "subsonic": "Subsonic", "gdrive": "Google Drive"}
+             ("gdrive", "Google Drive (you sign in with your Google account in the browser)"),
+             ("rclone", "Cloud service through rclone (OneDrive, Dropbox, S3, Backblaze B2 and many more)"))
+NAMES = {"sftp": "SFTP", "scp": "SCP", "webdav": "WebDAV", "ftp": "FTP", "opds": "OPDS", "subsonic": "Subsonic", "gdrive": "Google Drive",
+         "rclone": "Cloud service"}
 GDRIVE = "gdrive"
+RCLONE = "rclone"                                   # a remote of Dossier's own rclone file: host is its name there, ``service`` its kind
 CLOUD = (GDRIVE,)                                  # cloud drives: signed in with OAuth in the browser; no host, port, user or password
 GDRIVE_HINT = ("Google wants every program that opens your Drive to be registered once, by you: in the Google Cloud console create a "
                "project, switch on the Google Drive API, and make an OAuth client ID of the type Desktop app. Paste its client ID and "
@@ -63,6 +66,7 @@ class Connection:
     preset: str = ""                   # "nextcloud": made from the Nextcloud preset (still a WebDAV connection; the start folder follows the user)
     client_id: str = ""                # a cloud drive: the id of the app the owner registered (public; its secret is in the password store)
     allow_commands: bool = False       # SFTP/SCP: checksums and copies on this server run there (sha256sum, cp; core/remote_commands.py)
+    service: str = ""                  # rclone: the kind of service (onedrive, s3, b2 ...)
 
     def authority(self) -> str:
         host = f"[{self.host}]" if ":" in self.host and not self.host.startswith("[") else self.host
@@ -74,6 +78,8 @@ class Connection:
     def describe(self) -> str:
         if self.protocol in CLOUD:
             return NAMES[self.protocol] + ("  (read-only)" if self.read_only else "")
+        if self.protocol == RCLONE:
+            return f"Cloud service  {self.service}" + ("  (read-only)" if self.read_only else "")
         shown_dir = self.start_dir if self.protocol in ("webdav",) + CATALOGS and self.start_dir and not self.preset else ""
         where = self.authority() + shown_dir
         plain = "  (not encrypted)" if self.protocol in WEB and not self.secure else ""
@@ -165,7 +171,8 @@ def from_json(text) -> list:
                            int(item.get("port", DEFAULT_PORT)), str(item.get("protocol", "sftp")), str(item.get("key_file", "")),
                            str(item.get("start_dir", "")), bool(item.get("read_only", True)), bool(item.get("save_password", False)),
                            str(item.get("id") or uuid.uuid4().hex), bool(item.get("secure", True)), str(item.get("cert", "")),
-                           str(item.get("preset", "")), str(item.get("client_id", "")), bool(item.get("allow_commands", False)))
+                           str(item.get("preset", "")), str(item.get("client_id", "")), bool(item.get("allow_commands", False)),
+                           str(item.get("service", "")))
         except (TypeError, ValueError):
             continue
         if not c.problem():
