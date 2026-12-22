@@ -235,6 +235,7 @@ class RouterFileSystem(FileSystem):
         self.opds = SftpFileSystem("opds")            # opds://user@host/path: OPDS book catalogues (read-only)
         self.subsonic = SftpFileSystem("subsonic")    # subsonic://user@host/path: Subsonic music servers (read-only)
         self.gdrive = SftpFileSystem("gdrive")        # gdrive://<account>/path: Google Drive, signed in through the browser
+        self.rclone = SftpFileSystem("rclone")        # rclone://<remote>/path: a cloud service reached through rclone
         self.flat = FlatFileSystem(self)            # flat://<folder>: every file below a folder, as one list
         self.found = FoundFileSystem(self)            # found://<n>: the result list of a search
         from .trash import TrashFileSystem
@@ -261,6 +262,8 @@ class RouterFileSystem(FileSystem):
             return self.subsonic
         if path.startswith("gdrive:"):
             return self.gdrive
+        if path.startswith("rclone:"):
+            return self.rclone
         if path.startswith("flat:"):
             return self.flat
         if path.startswith("trash:"):
@@ -269,6 +272,9 @@ class RouterFileSystem(FileSystem):
 
     def is_writable(self, path: str) -> bool:
         return self.fs_for(path).is_writable(path)
+
+    def has_bin(self, path: str) -> bool:
+        return self.fs_for(path).has_bin(path)
 
     # path functions go to the system the path belongs to
     @property

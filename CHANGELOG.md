@@ -2,6 +2,22 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-22#01 -- Cloud services through rclone (cards 130-135)
+
+- **New type "Cloud service through rclone"** in Add a Server: OneDrive, Dropbox, S3, Backblaze B2 and about 60 more, as folders
+  (`rclone://...`). Browse, copy both ways, move, rename and delete use the same copy engine as the other servers. The service and
+  its settings are asked from rclone's own list; services that sign in through the browser open it. Read-only until you switch it off.
+- **rclone is the free program** (MIT) from rclone.org. Dossier uses one on the PATH, or offers to download the pinned 1.76.1 (31 MB,
+  checksum checked) into its settings folder; it is never bundled. Dossier keeps the connections in its own encrypted rclone file in
+  the settings folder (your own `rclone.conf` is never touched); the key is in the system's password store.
+- **Delete:** on OneDrive, Dropbox and Box the confirmation says the service keeps the file in its own bin for a while; on every
+  other service the delete is permanent.
+- Tested with a real rclone 1.76.1 on a folder of the disk (the tests skip where rclone is not installed): listing, range reads,
+  copy up and down, a replace of a file of the same size and time, a rename that would overwrite, a delete of a non-empty folder,
+  a read-only connection, a copy cancelled half-way, a connection whose rclone died. Not tried against a real cloud service
+  (browser sign-in, token refresh, S3 and B2 uploads), and not on a flaky network. Drive letters (rclone mount) are not built.
+- The download of a checked file is shared with the Space map's gdu (`spacemap.fetch_checked`).
+
 ## 2026-12-17#02 -- Release 0.17
 
 - The release name is 0.17 (the owner, 2026-12-17); its notes are `docs/releases/v0.17.md`. It holds the Roda look of build

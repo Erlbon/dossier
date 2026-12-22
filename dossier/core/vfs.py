@@ -50,6 +50,10 @@ class FileSystem(ABC):
         """Whether items can be created, changed or removed at ``path``. A router answers per path."""
         return self.writable
 
+    def has_bin(self, path: str) -> bool:
+        """Whether what is deleted at ``path`` is kept by the service for a while, though this system has no recycle bin."""
+        return False
+
     # Path functions. Code that handles an item's path must use these and never ``os.path``: a path of a
     # remote or virtual system (``sftp://host/a/b``) uses forward slashes on every platform. The defaults
     # are for a virtual system; the local one overrides them with ``os.path``.

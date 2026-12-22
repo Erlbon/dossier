@@ -9,7 +9,7 @@
 A dual-pane file manager for Windows, Linux and macOS, for people with servers and a tailnet. Four things no other file commander has together:
 
 - **A plan before every change.** Every copy, move, rename and delete is worked out and shown before it happens; a name that is taken is asked about, file by file; nothing is overwritten that you did not choose.
-- **Servers and your tailnet as ordinary folders.** SFTP, SCP, WebDAV, FTP, Google Drive and more, and the devices of your Tailscale network on the Home page, with their shared folders.
+- **Servers and your tailnet as ordinary folders.** SFTP, SCP, WebDAV, FTP, Google Drive, OneDrive, Dropbox, S3 and other cloud services (through rclone), and the devices of your Tailscale network on the Home page, with their shared folders.
 - **Folder notes.** A `README.md` in a folder is shown under its listing, like a repository page.
 - **An assistant that only proposes.** A local MCP server lets an AI assistant look at the folders you list and propose changes; you see them in words and press Run (or, if you allow it, it works on its own inside strict limits).
 
@@ -24,7 +24,7 @@ From the [releases page](https://github.com/Erlbon/dossier/releases): **`dossier
 - **Two panels, tabs, one selection.** Mark files in either panel; commands work on the marks of the panel you start them from. F3 view, F4 edit, F5 copy, F6 move (Ctrl+F5/F6 first show a box to copy elsewhere or only some files), F7 new folder, F8 delete; drag and drop; the clipboard.
 - **Safe changes.** Every copy, move, rename and delete is planned, shown, then done; renames and same-drive moves can be undone; a name that is taken is asked about; copies can be read back and compared.
 - **A Home page** with your drives (with lights that say whether they answer), places, pinned folders, network shares and servers.
-- **Servers as folders:** SFTP, SCP, WebDAV, FTP and FTPS, Google Drive, and read-only OPDS book catalogues and Subsonic music servers. Devices of your Tailscale network are listed on the Home page, with their shared folders. Network drives can be mounted on a drive letter.
+- **Servers as folders:** SFTP, SCP, WebDAV, FTP and FTPS, Google Drive, cloud services through the free program rclone (OneDrive, Dropbox, S3, Backblaze B2 and about 60 more; rclone is MIT-licensed and is downloaded on request, never bundled), and read-only OPDS book catalogues and Subsonic music servers. Devices of your Tailscale network are listed on the Home page, with their shared folders. Network drives can be mounted on a drive letter.
 - **Sharing folders on the network** (Windows, through one administrator prompt): experimental and off until you switch it on in Settings > Drives and Sharing.
 - **Archives as folders:** zip and 7z built in, RAR, ISO, tar and the rest through 7-Zip or NanaZip; change a zip in place; pack, unpack, convert.
 - **Search, duplicates, compare and synchronize, batch rename, checksums, saved selections.**
