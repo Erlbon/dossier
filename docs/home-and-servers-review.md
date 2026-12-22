@@ -204,3 +204,15 @@ The light integration of section 7, as recommended: a **Tailnet** section on the
 * **Enter** on a device (or the right-click menu: SFTP, WebDAV, OPDS, Subsonic) opens the Add a Server dialog with the device's name and **address** filled in (the address needs no name service); the owner finishes it. "Copy the Address" and "Read the Tailnet Again" are in the same menu.
 * The tests never run the real program: `tests/conftest.py` hides it from every window a test makes. Tried once by hand on the owner's computer: it lists this computer, two other Windows computers and a phone, with their addresses and online state.
 * Not built: Taildrop ("send to device"), a "received files" place, Tailscale SSH checks, MagicDNS names as hosts.
+
+## 18. Cloud services through rclone (2026-12-22, H7, cards 130-135 all as recommended)
+
+Built: `rclone://<remote>/path` is a file system behind the common interface (`core/rcloneclient.py` plugged into `SftpFileSystem`, as WebDAV and Google Drive are), so browse, copy, move, rename and delete use the one copy engine. The decision page was `C:\Temp\Claude\dossier-rclone\index.html`.
+
+- **130A:** rclone is found on the PATH first, then in `tools` of the settings folder; on Windows the pinned release (1.76.1, 31 MB) is offered for download and kept only when its sha256 matches. Never bundled.
+- **131A:** Dossier's own rclone file (`rclone.conf` in the settings folder, never the owner's), encrypted by rclone, the key in the system's password store. Tokens rclone refreshes land in that file.
+- **132A:** the Add dialog's last step is made from `rclone config providers`: the common settings, "Show every setting" for the rest, settings that belong to another flavour of a service hidden. rclone starts the browser sign-in.
+- **133B:** deleting on OneDrive, Dropbox or Box says the service keeps the file in its own bin for a while; on every other service the delete is permanent (list: `rcloneclient.BIN_SERVICES`).
+- **134A:** everything goes through Dossier's copy engine. rclone's own copy inside one service is not used (yet). A replace writes `name.dossier-part` and moves it over; rclone is told to ignore times, or a file of equal size and time would not be replaced.
+- **135A:** one `rclone rcd` per connected remote on 127.0.0.1, behind a password made fresh each time and passed in its environment; reads are range requests to its `--rc-serve`.
+- Checked with rclone 1.76.1 and its local `alias` backend only. Not checked against a real cloud service: the browser sign-in, token refresh, S3 or B2 uploads, behaviour on a flaky network. Drive letters (rclone mount with WinFsp) are not started: the owner's word is needed first.

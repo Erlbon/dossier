@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from . import remote_commands
+from .rcloneclient import BIN_SERVICES
 from .sftp_proto import SftpClient, SftpReadFile, SftpWriteFile
 from .vfs import Entry, FileSystem, NotWritable
 
@@ -28,7 +29,7 @@ def _close_quietly(client) -> None:
 
 SCHEME = "sftp"
 ROOT = "sftp://"
-SCHEMES = ("sftp", "scp", "webdav", "ftp", "opds", "subsonic", "gdrive")   # gdrive: gdriveclient.py; sftp: the SFTP service; scp: a shell on the server (shellclient.py); webdav: davclient.py
+SCHEMES = ("sftp", "scp", "webdav", "ftp", "opds", "subsonic", "gdrive", "rclone")   # rclone: rcloneclient.py; gdrive: gdriveclient.py; sftp: the SFTP service; scp: a shell on the server (shellclient.py); webdav: davclient.py
 
 
 class NotConnected(ConnectionError):
@@ -64,6 +65,7 @@ class Session:
     base: str = ""                    # a prefix put before every remote path (a fixed folder the whole session lives in)
     home: str = "/"                   # where the server put us at login: where the connection opens
     scheme: str = SCHEME              # which kind of connection: sftp, or scp (a shell)
+    service: str = ""                 # rclone: the kind of cloud service (onedrive, s3 ...)
     commands: object = None           # a shell on the server for checksums and copies there, when the owner allows commands (remote_commands.py)
 
     def remote(self, remote_path: str) -> str:
@@ -161,6 +163,10 @@ class SftpFileSystem(FileSystem):
         authority, _remote = split_path(path)
         session = self.sessions.get(authority)
         return session is not None and session.alive and not session.read_only
+
+    def has_bin(self, path: str) -> bool:
+        session = self.sessions.get(split_path(path)[0])
+        return session is not None and session.service in BIN_SERVICES
 
     def _need_write(self, path: str):
         session, remote = self._session(path)

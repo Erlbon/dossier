@@ -729,20 +729,19 @@ def can_download() -> bool:
     return IS_WINDOWS
 
 
-def download_gdu(dest_dir: str, progress: Optional[Callable[[int, int], None]] = None, cancel=None, urlopen=None,
-                 url: str = GDU_URL, sha256: str = GDU_SHA256) -> str:
-    """Fetch the pinned gdu into ``dest_dir`` and check its sha256; the path of ``gdu.exe``. Nothing is left behind when the
-    download fails, is cancelled (``InterruptedError``) or does not match (``ValueError``)."""
+def fetch_checked(url: str, dest: str, sha256: str, size: int, what: str, progress: Optional[Callable[[int, int], None]] = None,
+                  cancel=None, urlopen=None) -> None:
+    """Download ``url`` to ``dest`` and keep it only when its sha256 is ``sha256``. Nothing is left behind when the download fails,
+    is cancelled (``InterruptedError``) or does not match (``ValueError``, naming ``what``)."""
     if urlopen is None:
         from urllib.request import urlopen as _urlopen
         urlopen = _urlopen
-    os.makedirs(dest_dir, exist_ok=True)
-    final = os.path.join(dest_dir, "gdu.exe")
-    part = final + ".part"
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    part = dest + ".part"
     digest = hashlib.sha256()
     try:
         with urlopen(url, timeout=30) as response, open(part, "wb") as f:
-            total = int(response.headers.get("Content-Length") or GDU_SIZE)
+            total = int(response.headers.get("Content-Length") or size)
             done = 0
             while True:
                 if cancel is not None and getattr(cancel, "cancelled", False):
@@ -756,12 +755,19 @@ def download_gdu(dest_dir: str, progress: Optional[Callable[[int, int], None]] =
                 if progress is not None:
                     progress(done, total)
         if digest.hexdigest().lower() != sha256.lower():
-            raise ValueError("The downloaded gdu is not the expected file (its checksum differs). Nothing was kept.")
-        os.replace(part, final)
+            raise ValueError(f"The downloaded {what} is not the expected file (its checksum differs). Nothing was kept.")
+        os.replace(part, dest)
     finally:
         if os.path.exists(part):
             try:
                 os.remove(part)
             except OSError:
                 pass
+
+
+def download_gdu(dest_dir: str, progress: Optional[Callable[[int, int], None]] = None, cancel=None, urlopen=None,
+                 url: str = GDU_URL, sha256: str = GDU_SHA256) -> str:
+    """Fetch the pinned gdu into ``dest_dir`` and check its sha256; the path of ``gdu.exe``."""
+    final = os.path.join(dest_dir, "gdu.exe")
+    fetch_checked(url, final, sha256, GDU_SIZE, "gdu", progress, cancel, urlopen)
     return final
