@@ -1,5 +1,8 @@
 """The functionality review of 2026-11-05, card 25: F4 on a file on a server or inside a zip edits a private copy, and each save
 writes it back, unless the original changed in the meantime or the server is read-only."""
+import os
+import shutil
+import time
 import zipfile
 
 import pytest
@@ -9,6 +12,7 @@ pytest.importorskip("PyQt6.Qsci")
 
 from tests.test_gui_commander import app, pump, world  # noqa: E402,F401
 
+from dossier.core import zipfs  # noqa: E402
 from dossier.core.memfs import MemoryFileSystem  # noqa: E402
 
 
@@ -71,6 +75,47 @@ def test_a_file_on_a_server_is_uploaded_on_save(world, server):
         pump(win, lambda: server._nodes["etc/app.conf"].data == b"port=2\n")
     finally:
         close_all(win)
+
+
+def test_an_upload_that_breaks_off_leaves_the_file_on_the_server_and_keeps_the_edit(world, server, monkeypatch):
+    win, dialogs, *_ = world
+    monkeypatch.setattr(server, "make_twin", lambda path, twin: bool(server.put(twin, b"")) or True, raising=False)
+    editor = open_editor(win, "mem://etc/app.conf")
+    real = server.open_write
+
+    def broken(path, **kw):
+        stream = real(path, **kw)
+        monkeypatch.setattr(stream, "write", lambda data: (_ for _ in ()).throw(ConnectionResetError("the connection was lost")))
+        return stream
+    try:
+        monkeypatch.setattr(server, "open_write", broken)
+        save_text(editor, "port=2\n")
+        pump(win, lambda: dialogs.infos)
+        local = editor.doc.path
+        assert local in dialogs.infos[-1][1] and server._nodes["etc/app.conf"].data == b"port=1\n"
+        zipfs.clean_temp()                                         # the program ends: the only copy of the edit stays
+        assert open(local, "rb").read() == b"port=2\n"
+        monkeypatch.setattr(server, "open_write", real)
+        save_text(editor, "port=3\n")
+        pump(win, lambda: server._nodes["etc/app.conf"].data == b"port=3\n" and not win._write_backs())
+        assert not [n for n in server._nodes if ".dossier-" in n]
+    finally:
+        close_all(win)
+        shutil.rmtree(os.path.dirname(local), ignore_errors=True)
+
+
+def test_closing_the_window_waits_for_the_write(world, server, monkeypatch):
+    win, *_ = world
+    editor = open_editor(win, "mem://etc/app.conf")
+    real = server.open_write
+
+    def slow(path, **kw):
+        time.sleep(0.5)
+        return real(path, **kw)
+    monkeypatch.setattr(server, "open_write", slow)
+    save_text(editor, "port=2\n")
+    win.close()
+    assert server._nodes["etc/app.conf"].data == b"port=2\n"
 
 
 def test_a_change_made_elsewhere_is_never_overwritten(world, server):

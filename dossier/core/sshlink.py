@@ -18,7 +18,6 @@ import base64
 import hashlib
 import os
 import shlex
-import shutil
 import subprocess
 import sys
 import threading
@@ -29,7 +28,7 @@ from .askpass import VARIABLE
 from .servers import Connection
 from .sftp_proto import SftpClient
 from .shellclient import ShellClient
-from .platform import IS_WINDOWS, no_window_flags
+from .platform import IS_WINDOWS, find_program, no_window_flags
 
 WINDOWS_OPENSSH = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "OpenSSH")
 CONNECT_TIMEOUT = 20
@@ -51,7 +50,7 @@ def find_tool(name: str) -> str:
         candidate = os.path.join(WINDOWS_OPENSSH, name + ".exe")
         if os.path.isfile(candidate):
             return candidate
-    return shutil.which(name) or ""
+    return find_program(name) or ""
 
 
 def no_window() -> int:

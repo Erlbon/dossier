@@ -313,3 +313,25 @@ def test_an_error_never_names_the_query_of_a_request():
     for status in (404, 403, 409, 507):
         e = dc.DavClient._error(dc.Reply(status, {}), "/rest/download.view?u=me&t=abcdef&s=salt&id=7")
         assert "t=abcdef" not in str(e) and "salt" not in str(e) and e.filename == "/rest/download.view"
+
+
+def test_a_size_the_listing_leaves_out_is_asked_for_and_never_read_as_an_empty_file(served, monkeypatch):
+    server = served()
+    (server.root_path / "a.txt").write_bytes(b"hello")
+    monkeypatch.setattr(dc, "_parse_multistatus", lambda data, real=dc._parse_multistatus: real(data.replace(b"getcontentlength", b"other")))
+    c = client_for(server)
+    asked = []
+    real = c.request
+
+    def request(method, path, *a, **kw):
+        asked.append(method)
+        return dc.Reply(200, {"content-length": "5"} if known else {}) if method == "HEAD" else real(method, path, *a, **kw)
+    monkeypatch.setattr(c, "request", request)
+    known = True
+    assert c.stat("/a.txt").size == 5 and "HEAD" in asked
+    with SftpReadFile(c, "/a.txt", 5) as f:
+        assert f.read() == b"hello"
+    known = False
+    with pytest.raises(OSError, match="does not say how big"):
+        c.open("/a.txt", 1)
+    c.close()

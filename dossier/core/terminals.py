@@ -13,12 +13,11 @@ from __future__ import annotations
 import base64
 import os
 import shlex
-import shutil
 import subprocess
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from .platform import IS_MACOS, IS_WINDOWS
+from .platform import IS_MACOS, IS_WINDOWS, find_program, windows_program
 
 Which = Callable[[str], Optional[str]]
 
@@ -87,7 +86,7 @@ def find_mac_app(name: str) -> Optional[str]:
     return None
 
 
-def detect(profiles: list, which: Which = shutil.which, find_app: Optional[Callable[[str], Optional[str]]] = None) -> list:
+def detect(profiles: list, which: Which = find_program, find_app: Optional[Callable[[str], Optional[str]]] = None) -> list:
     """``[(profile, found_path_or_None)]``. A profile whose program is missing is listed, not hidden,
     so the settings can say why it is unavailable."""
     find_app = find_app or find_mac_app
@@ -137,14 +136,21 @@ def _dir_in_template(template: str, cwd: str) -> str:
     return '"' + cwd + '"' if IS_WINDOWS else shlex.quote(cwd)
 
 
+def _program(profile: Profile, which: Which) -> str:
+    """The profile's program: found, else by the place Windows keeps its own, never a bare name (that finds one in the current folder)."""
+    if not profile.program:
+        return ""
+    return which(profile.program) or (windows_program(profile.program) if IS_WINDOWS else profile.program)
+
+
 # running one command (the command line) ------------------------------------------------------------------
-def run_launch(profile: Profile, command: str, cwd: str, which: Which = shutil.which) -> Launch:
+def run_launch(profile: Profile, command: str, cwd: str, which: Which = find_program) -> Launch:
     """How to run ``command`` once, with output captured and no console window."""
     if profile.kind == "macapp":                     # a terminal app runs the user's own shell: so does the command line
         return Launch([os.environ.get("SHELL") or "/bin/zsh", "-c", command], cwd)
-    exe = which(profile.program) or profile.program if profile.program else ""
+    exe = _program(profile, which)
     if profile.kind == "cmd":
-        return Launch(f'{exe or "cmd.exe"} /d /s /c "{command}"', cwd)
+        return Launch(f'{exe} /d /s /c "{command}"', cwd)
     if profile.kind == "powershell":
         # Encoded, so no quoting can break it. No progress records and plain text output: otherwise a
         # redirected -EncodedCommand run prints XML ("#< CLIXML") into the output.
@@ -163,13 +169,13 @@ def run_launch(profile: Profile, command: str, cwd: str, which: Which = shutil.w
 
 # opening a session in a folder ------------------------------------------------------------------------------
 def session_launch(profile: Profile, cwd: str, *, admin: bool = False, windows_terminal: Optional[str] = None,
-                   emulator: Optional[str] = None, which: Which = shutil.which) -> Launch:
+                   emulator: Optional[str] = None, which: Which = find_program) -> Launch:
     """How to open an interactive session of ``profile`` in ``cwd``.
 
     ``windows_terminal`` is the path of ``wt.exe`` if it should host the session; ``emulator`` names the
     Linux terminal program (default: the first of EMULATORS found). ``admin`` asks for an elevated
     terminal: ``runas`` on Windows, ``sudo -s`` as the terminal's first command elsewhere."""
-    exe = (which(profile.program) or profile.program) if profile.program else ""
+    exe = _program(profile, which)
     if profile.kind == "custom":
         if "{dir}" not in profile.template:
             raise UnsafeArgument("the custom profile has no {dir} in its template")
@@ -185,7 +191,7 @@ def session_launch(profile: Profile, cwd: str, *, admin: bool = False, windows_t
 
 
 def ssh_launch(argv: list, cwd: str, *, windows_terminal: Optional[str] = None, emulator: Optional[str] = None,
-               which: Which = shutil.which) -> Launch:
+               which: Which = find_program) -> Launch:
     """How to open the ssh command ``argv`` (an interactive session on a server) in a terminal window of its own: the same hosts as a
     local session (Windows Terminal, a console, or the Linux terminal program). ``cwd`` is a local folder the window starts in."""
     return _hosted(list(argv), cwd, False, windows_terminal, emulator, which, argv[0])

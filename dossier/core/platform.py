@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import sys
 from typing import Optional
 
@@ -53,16 +54,28 @@ def strip_longpath(path: str) -> str:
     return path
 
 
+def needs_exact_path(path: str) -> bool:
+    """A name in ``path`` ends with a dot or a space. Windows drops those from an ordinary path, so ``docs.`` would reach the ``docs`` beside
+    it; only an extended-length path names the item itself."""
+    return IS_WINDOWS and not has_scheme(path) and any(
+        part[-1:] in (".", " ") and part not in (".", "..") for part in strip_longpath(path).replace("/", "\\").split("\\"))
+
+
 def longpath(path: str) -> str:
     """The form to hand to the operating system (O6, F12).
 
-    On Windows a path of 240 characters or more becomes an extended-length path, which is
-    absolute and not normalised by the system, so it is made absolute first. Shorter paths and
+    On Windows a path of 240 characters or more, or with a name that ends with a dot or a space (``needs_exact_path``), becomes
+    an extended-length path, which is absolute and not normalised by the system, so it is made absolute first. Other paths and
     every path on other systems are returned unchanged.
     """
-    if not IS_WINDOWS or len(path) < _LONGPATH_THRESHOLD or path.startswith(_EXTENDED):
+    if not IS_WINDOWS or path.startswith(_EXTENDED):
         return path
-    full = os.path.abspath(path)
+    if needs_exact_path(path):
+        full = os.path.normpath(os.path.join(os.getcwd(), path))      # abspath asks Windows, which drops the dot
+    elif len(path) >= _LONGPATH_THRESHOLD:
+        full = os.path.abspath(path)
+    else:
+        return path
     if full.startswith("\\\\"):
         return _EXTENDED_UNC + full[2:]
     return _EXTENDED + full
@@ -681,6 +694,20 @@ def windows_program(name: str) -> str:
     root = os.environ.get("SystemRoot") or os.environ.get("windir") or "C:" + chr(92) + "Windows"
     sub = {"powershell.exe": ("System32", "WindowsPowerShell", "v1.0")}.get(name.lower(), ("System32",))
     return os.path.join(root, *sub, name)
+
+
+def find_program(name: str) -> Optional[str]:
+    """``shutil.which`` without the current folder, where Windows looks first: a ``git.exe`` in a downloaded folder is not git."""
+    if not IS_WINDOWS:
+        return shutil.which(name)
+    endings = [e for e in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if e]
+    names = [name] if os.path.splitext(name)[1].upper() in (e.upper() for e in endings) else [name + e.lower() for e in endings]
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        folder = folder.strip('"')
+        for path in (os.path.join(folder, n) for n in names) if os.path.isabs(folder) else ():
+            if os.path.exists(path) and not os.path.isdir(path):
+                return path
+    return None
 
 
 FILE_MANAGER_NAME = "Explorer" if IS_WINDOWS else "Finder" if IS_MACOS else "the File Manager"

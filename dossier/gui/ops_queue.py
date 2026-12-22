@@ -113,6 +113,10 @@ class OperationQueueMixin:
             self._job_progress = (0, 0)
             self._update_queue_label()
             self._report_with_red_button(job, unmark)
+            if plan.left_out and job.state is JobState.DONE:
+                self.error_log.write(f"{plan.title}: {len(plan.left_out)} left out", chr(10).join(plan.left_out))
+                more = f" (and {len(plan.left_out) - 1} more, listed in the error log)" if len(plan.left_out) > 1 else ""
+                self._say(f"{self.status.text()}. {plan.left_out[0]}{more}")
             self._offer_job_log(job, plan.title, shown.get("started", time.time()))
             keep = select or self.active.current_name()
             self.active.set_folder(self.active.path, select=keep)

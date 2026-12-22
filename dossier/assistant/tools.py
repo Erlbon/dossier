@@ -401,7 +401,7 @@ def find_duplicates(ctx: Context, args: dict) -> dict:
 
 
 _CMP_WORDS = {cmp.ONLY_LEFT: "only_left", cmp.ONLY_RIGHT: "only_right", cmp.LEFT_NEWER: "left_newer", cmp.RIGHT_NEWER: "right_newer",
-              cmp.DIFFERENT: "different", cmp.TYPE: "type_differs"}
+              cmp.DIFFERENT: "different", cmp.TYPE: "type_differs", cmp.NOT_COMPARED: "not_compared"}
 
 
 @tool("compare_folders", "Compare two folders: what is only on one side, newer on one side, or different. A long comparison becomes a job "
@@ -747,8 +747,10 @@ def plan_sync_tool(ctx: Context, args: dict) -> dict:
     result = cmp.compare_trees(ctx.fs, left, right, by=by)
     actions = [a for a in sync_core.decide_all(result.rows, mode) if a.kind]
     summary = sync_core.summarise(actions)
+    unknown = result.count(cmp.NOT_COMPARED)
     preview = {"steps": summary.total, "bytes": summary.bytes, "summary": summary.text(), "shown": min(len(actions), PREVIEW_STEPS),
-               "preview": [{"step": a.kind, "path": a.row.rel} for a in actions[:PREVIEW_STEPS]], "warnings": []}
+               "preview": [{"step": a.kind, "path": a.row.rel} for a in actions[:PREVIEW_STEPS]],
+               "warnings": [f"{unknown} item(s) left alone: the other side is a link or could not be read"] if unknown else []}
     return _keep_plan(ctx, {"action": "sync", "left": left, "right": right, "mode": mode, "by": by, "reason": _reason(args)}, preview)
 
 

@@ -16,7 +16,7 @@ from typing import Callable, Optional
 
 from urllib.parse import quote, unquote
 
-from .platform import IS_MACOS, IS_WINDOWS, no_window_flags
+from .platform import IS_MACOS, IS_WINDOWS, no_window_flags, windows_program
 
 SMB = "smb"
 NFS = "nfs"
@@ -95,8 +95,8 @@ def build_command(protocol: str, address: str, letter: str = "") -> list:
         url = share_url(protocol, address)
         return ["open", url] if IS_MACOS else ["gio", "mount", url]
     if protocol == NFS:
-        return ["mount", "-o", "anon", address, letter or "*"]
-    return ["net", "use", letter or "*", address, "/persistent:no"]
+        return [windows_program("mount.exe"), "-o", "anon", address, letter or "*"]
+    return [windows_program("net.exe"), "use", letter or "*", address, "/persistent:no"]
 
 
 def wants_login(output: str) -> bool:

@@ -279,6 +279,16 @@ class SftpClient:
     def set_mtime(self, path: str, mtime: float) -> None:
         self._expect_ok(SETSTAT, p_string(path) + p_attrs(mtime=int(mtime)), path)
 
+    def make_like(self, old: str, new: str) -> None:
+        """Make ``new``, empty, with the permissions and the owner of ``old``; an error when the server refuses that."""
+        want = self.stat(old)
+        self.close_handle(self.open(new, WRITE_FLAG | CREAT_FLAG | TRUNC_FLAG))
+        have = self.stat(new)
+        if (have.uid, have.gid) != (want.uid, want.gid):
+            self._expect_ok(SETSTAT, p_string(new) + struct.pack(">III", ATTR_UIDGID, want.uid, want.gid), new)
+        if want.flags & ATTR_PERMISSIONS:                                # last: a change of owner clears the special bits
+            self._expect_ok(SETSTAT, p_string(new) + p_attrs(perm=want.perm & 0o7777), new)
+
     def readlink(self, path: str) -> str:
         kind, r = self._call(READLINK, p_string(path), path)
         r.u32()

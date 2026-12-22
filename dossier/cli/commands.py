@@ -22,7 +22,7 @@ from .helpers import (date_text, entry_row, make_fs, need_paths, one_folder, op_
 POLICIES = {"skip": Resolution.SKIP, "overwrite": Resolution.OVERWRITE, "keep-both": Resolution.KEEP_BOTH,
             "newer": Resolution.OVERWRITE_IF_NEWER}
 STATUS_WORDS = {cmp.ONLY_LEFT: "only-left", cmp.ONLY_RIGHT: "only-right", cmp.LEFT_NEWER: "left-newer", cmp.RIGHT_NEWER: "right-newer",
-                cmp.DIFFERENT: "different", cmp.TYPE: "type-differs", cmp.SAME: "same"}
+                cmp.DIFFERENT: "different", cmp.TYPE: "type-differs", cmp.NOT_COMPARED: "not-compared", cmp.SAME: "same"}
 
 
 # the parser -------------------------------------------------------------------------------------------------------------------------
@@ -89,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--name", default="", help="only files with these names ('*.jpg;*.png')")
     p.add_argument("--keep", choices=[k for k, _t in dup.KEEP_POLICIES], default="oldest", help="which copy of each group stays (default the oldest)")
     p.add_argument("--delete", action="store_true", help="delete the other copies of every group to the recycle bin (one copy always stays)")
+    p.add_argument("--permanent", action="store_true", help="with --delete: allow it where there is no recycle bin (gone for good)")
     p.add_argument("--dry-run", action="store_true", help="with --delete: show what would be deleted and do nothing")
 
     p = command("compare", "compare two folders; with --sync also make them alike")
@@ -100,6 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--exact-hour", action="store_true", help="a difference of exactly one hour is a difference (default: summer time is ignored)")
     p.add_argument("--same", action="store_true", help="also list the files that are alike")
     p.add_argument("--sync", choices=[k for k, _t in sync.MODES], help="make the folders alike: copy and delete in this direction")
+    p.add_argument("--permanent", action="store_true", help="with --sync mirror_*: allow deletes where there is no recycle bin (gone for good)")
     p.add_argument("--dry-run", action="store_true", help="with --sync: show what would be done and do nothing")
     p = command("link", "make a symbolic link, a junction (Windows, folders) or a hard link (same drive, files); nothing is replaced")
     p.add_argument("target", help="the file or folder the link leads to")
@@ -385,9 +387,18 @@ def cmd_transfer(args, out, fs) -> int:
     return code
 
 
+def _need_permanent(plans, args) -> None:
+    """Refuse a delete that is for good because there is no recycle bin there, unless ``--permanent`` asked for that."""
+    lost = [op.src for p in plans for op in p.ops if op.kind is Kind.DELETE and not op.to_trash]
+    if lost and not args.permanent and not args.dry_run:
+        raise CliError(f"there is no recycle bin for {lost[0]}" + (f" and {len(lost) - 1} more" if len(lost) > 1 else "")
+                       + ": nothing was done. --permanent deletes for good")
+
+
 def cmd_delete(args, out, fs) -> int:
     paths = need_paths(args.paths)
     plan = plan_delete(fs, paths, to_trash=not args.permanent)
+    _need_permanent([plan], args)
     code, info = _run_plan(plan, args, out, fs, "deleted")
     out.finish({"command": "delete", **info})
     return code
@@ -421,6 +432,7 @@ def cmd_dups(args, out, fs) -> int:
     if dup.groups_left_empty(result.groups, extras):         # cannot happen with a keep rule; refused anyway
         raise CliError("refusing to delete every copy of a file")
     plan = plan_delete(fs, extras, to_trash=True)
+    _need_permanent([plan], args)
     code, info = _run_plan(plan, args, out, fs, "deleted")
     out.finish({**summary, **info})
     return code
@@ -447,7 +459,8 @@ def cmd_compare(args, out, fs) -> int:
     summary = sync.summarise(actions)
     out.line(f"sync {args.sync}: {summary.text()}")
     plans = sync.build_plans(fs, left, right, actions)
-    code, done, failed = EXIT_OK, 0, 0
+    _need_permanent(plans, args)
+    code, done, failed = EXIT_PARTIAL if result.count(cmp.NOT_COMPARED) else EXIT_OK, 0, 0
     sub = argparse.Namespace(command="compare", dry_run=args.dry_run, verify=False)
     for plan in plans:
         step_code, info = _run_plan(plan, sub, out, fs, plan.title.lower())

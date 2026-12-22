@@ -427,3 +427,39 @@ def test_the_plan_knows_what_is_in_the_way_and_which_files_look_identical(work):
     assert by["diff"].dst_size == 3 and by["diff"].size == 5
     from dossier.core.ops import looks_identical
     assert looks_identical(by["same"]) and not looks_identical(by["diff"])
+
+
+# the review of 2026-12-22 ---------------------------------------------------------------------------------------------------------
+def test_two_items_of_one_batch_with_the_same_name_never_overwrite_each_other(work):
+    for folder in ("one", "two"):
+        (work / "src" / folder).mkdir()
+        write(work / "src" / folder / "report.txt", folder)
+    plan = plan_copy(fs, [str(work / "src" / f / "report.txt") for f in ("one", "two")], str(work / "dst"))
+    assert plan.resolve(Resolution.OVERWRITE, fs).conflicts                      # still a question: overwrite is no answer
+    res = run(plan.resolve(Resolution.KEEP_BOTH, fs), Bin(work / "bin"))
+    assert not res.failed and sorted(p.read_text() for p in (work / "dst").iterdir()) == ["one", "two"]
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="a name with a colon is an ordinary name elsewhere")
+def test_a_name_in_an_archive_that_leads_out_of_the_chosen_folder_is_left_out(work):
+    import zipfile
+    from dossier.core.home import HomeFileSystem, HomeProvider, RouterFileSystem
+    with zipfile.ZipFile(work / "a.zip", "w") as z:
+        z.writestr("top/good.txt", "good")
+        z.writestr("top/C:evil.txt", "evil")
+    router = RouterFileSystem(fs, HomeFileSystem(HomeProvider()))
+    plan = plan_copy(router, [f"zip://{work / 'a.zip'}!/top"], str(work / "dst"))
+    assert [os.path.basename(op.dst) for op in plan.ops if op.kind is Kind.COPY and not op.is_dir] == ["good.txt"]
+    assert any("C:evil.txt" in w for w in plan.left_out)
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="only Windows drops a dot at the end of a name")
+def test_a_name_that_ends_in_a_dot_is_not_its_neighbour(work):
+    from dossier.core.platform import longpath
+    write(work / "src" / "notes", "neighbour")
+    odd = str(work / "src" / "notes.")
+    with open("\\\\?\\" + odd, "w") as f:
+        f.write("odd")
+    res = run(plan_delete(fs, [odd], to_trash=False), Bin(work / "bin"))
+    assert not res.failed and listing(work / "src") == ["notes"] and (work / "src" / "notes").read_text() == "neighbour"
+    assert not os.path.exists(longpath(odd))

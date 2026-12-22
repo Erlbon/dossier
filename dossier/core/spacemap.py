@@ -19,13 +19,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from .platform import IS_WINDOWS, no_window_flags
+from .platform import IS_WINDOWS, find_program, no_window_flags
 
 # The pinned engine (Erlbon/gdu, MIT): Windows amd64 only.
 GDU_RELEASE = "ianitor-2026-12-09"
@@ -592,7 +591,7 @@ def tools_dir(settings_dir: str) -> str:
     return os.path.join(settings_dir, "tools")
 
 
-def find_gdu(configured: str = "", tools: str = "", which: Callable = shutil.which, environ=None) -> str:
+def find_gdu(configured: str = "", tools: str = "", which: Callable = find_program, environ=None) -> str:
     """gdu's program, ``""`` when there is none: the one chosen in the settings, the one downloaded into ``tools``, one on the
     PATH, then the Ianitor stick's (``X:\\Program Files\\gdu``) and Program Files'."""
     environ = os.environ if environ is None else environ

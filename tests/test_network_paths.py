@@ -185,6 +185,22 @@ def test_the_delete_confirmation_says_there_is_no_recycle_bin_on_a_network_drive
     assert "Network" in title and "no " in text and "permanently" in text and "cannot be brought back" in text
 
 
+def test_replacing_on_a_network_drive_is_confirmed_and_no_changes_nothing(world, monkeypatch):
+    win, dialogs, left, right, tmp = world
+    (left / "a.txt").write_text("NEW")
+    (right / "a.txt").write_text("OLD")
+    monkeypatch.setattr(ops_module, "is_network_path", lambda path: str(right) in path)
+    dialogs.conflict_answer, dialogs.confirm_answer = Resolution.OVERWRITE, False
+    win.left.refresh()
+    win.left.table.setCurrentIndex(win.left.model.index(1, 0))
+    win.copy()
+    pump(win, lambda: dialogs.confirms)
+    assert "cannot be undone" in dialogs.confirms[-1][1] and (right / "a.txt").read_text() == "OLD"
+    dialogs.confirm_answer = True
+    win.copy()
+    pump(win, lambda: (right / "a.txt").read_text() == "NEW")
+
+
 def test_a_mixed_delete_names_how_many_go_where(world, monkeypatch):
     win, dialogs, left, right, tmp = world
     (left / "net.txt").write_text("A")

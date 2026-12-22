@@ -6,6 +6,7 @@ import pytest
 
 pytest.importorskip("PyQt6")
 
+from dossier.core import zipwrite  # noqa: E402
 from dossier.core.zipfs import archive_root  # noqa: E402
 from dossier.gui.zip_edit import zip_parts  # noqa: E402
 from tests.test_gui_commander import app, pump, world  # noqa: E402,F401
@@ -99,6 +100,38 @@ def test_moving_into_the_zip_then_trashes_the_originals(world):
     pump(win, lambda: d.confirms)
     pump(win, lambda: not win.busy and ready(str(z), lambda n: "gone.txt" in n) and not (left / "gone.txt").exists())
     assert read_entry(z, "gone.txt") == b"G"
+
+
+def move_all_into(win, d, z):
+    win.left.refresh()
+    open_zip(win, z)
+    win.select_all()
+    win.move()
+    pump(win, lambda: d.confirms or d.infos)
+
+
+def test_what_could_not_go_into_the_zip_is_not_deleted_by_the_move(world, monkeypatch):
+    win, d, left, right, tmp = world
+    z = right / "a.zip"
+    make_zip(z)
+    (left / "tree").mkdir()
+    (left / "tree" / "plain.txt").write_text("p")
+    (left / "tree" / "link.txt").write_text("elsewhere")
+    monkeypatch.setattr(zipwrite, "is_link", lambda path, st: path.endswith("link.txt"))
+    move_all_into(win, d, z)
+    assert "link.txt" in d.confirms[-1][1]
+    pump(win, lambda: not win.busy and ready(str(z), lambda n: "tree/plain.txt" in n) and d.infos == [])
+    pump(win, lambda: not win._size_jobs)
+    assert sorted(os.listdir(left / "tree")) == ["link.txt", "plain.txt"]
+
+
+def test_a_zip_is_never_moved_into_itself(world):
+    win, d, left, right, tmp = world
+    z = left / "a.zip"
+    make_zip(z)
+    before = z.read_bytes()
+    move_all_into(win, d, z)
+    assert not d.confirms and "into itself" in d.infos[-1][1] and z.read_bytes() == before
 
 
 def test_cancelling_the_confirmation_changes_nothing(world):

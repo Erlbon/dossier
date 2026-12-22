@@ -191,7 +191,7 @@ def test_finishing_a_move_never_removes_a_file_that_is_its_own_copy(tmp_path):
     finish = ops_module.Op(Kind.FINISH_MOVE, str(folder), str(alias / "folder"), is_dir=True, group=1)
     done = type("Done", (), {"status": "done"})()
     with pytest.raises(OSError):
-        ops_module._finish_move(finish, [(0, copy)], {0: (done,)}, fs)
+        ops_module._finish_move(finish, [(0, copy)], {0: (done,)}, fs, {0: ops_module._version(fs, copy.src)})
     assert (folder / "f.txt").read_text() == "only copy"
 
 
@@ -222,3 +222,21 @@ def test_two_folders_of_a_real_disk_are_one_volume(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
     assert REAL_SAME_VOLUME(LocalFileSystem(), str(tmp_path / "a"), str(tmp_path / "b")) is True
+
+
+def test_an_original_changed_during_the_move_is_not_removed():
+    """The same size, so only the time tells: the edit is in the original alone."""
+    fs = tree()
+    plan = plan_move(fs, ["mem://src/Photos"], "mem://dst")
+    real = fs.open_read
+
+    def open_read(path):
+        stream = real(path)
+        if path.endswith("a.jpg"):
+            fs.put(path, b"Z" * 1000, mtime=fs.stat(path).mtime + 60)
+        return stream
+    fs.open_read = open_read
+    result = execute(plan, fs)
+    assert result.failed and fs.stat("mem://src/Photos/a.jpg").size == 1000
+    with real("mem://src/Photos/a.jpg") as f:
+        assert f.read() == b"Z" * 1000

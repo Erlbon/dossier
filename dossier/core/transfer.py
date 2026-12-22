@@ -74,6 +74,7 @@ def move_item(fs: FileSystem, src: str, dst: str, is_dir: bool, cancel: Optional
         if is_dir:
             raise OSError("this folder is on another volume than its new place (a mount point or a link): copy it and delete "
                           "the original; nothing was changed") from e
+        before = fs.stat(src)
         copy_file(fs, src, fs, dst, cancel=cancel, progress=progress, throttle=throttle, overwrite=swap is not None, swap=swap,
                   tags_lost=tags_lost, check_part=check_part)
         if flush:
@@ -81,6 +82,9 @@ def move_item(fs: FileSystem, src: str, dst: str, is_dir: bool, cancel: Optional
         if fs.stat(dst).size != fs.stat(src).size:
             fs.remove(dst)
             raise OSError("the copy does not match the original; the original was kept") from e
+        now = fs.stat(src)
+        if (now.size, now.mtime) != (before.size, before.mtime):
+            raise OSError("the original was changed while it was being moved: it was kept, beside the copy made of it") from e
         fs.remove(src)
         return False
     except BaseException:
@@ -385,7 +389,8 @@ def _read_source(r, n: int, local_src: Optional[str], at: int) -> bytes:
 def _copy_rescue(src_fs: FileSystem, src: str, local_src: str, dst_fs: FileSystem, dst: str, part: str, info, options, progress,
                  cancel, throttle, overwrite: bool, swap, tags_lost):
     """A rescue copy into the part file, then into place as any copy (time, permission bits, swap, tags). The file keeps its own
-    name even when parts of it could not be read (351A): the returned report says where."""
+    name even when parts of it could not be read (351A): the returned report says where. Only where an older file has that name does a
+    damaged copy go beside it (``report.saved_as``)."""
     try:
         if _plain_local(dst_fs, part):
             writer = open(longpath(part), "wb")
@@ -397,6 +402,9 @@ def _copy_rescue(src_fs: FileSystem, src: str, local_src: str, dst_fs: FileSyste
         if progress and info.size == 0:
             progress(0, 0)
         _check_whole(dst_fs.stat(part).size, info.size, src)
+        if report.damaged and swap is not None:        # never in the place of an older copy, which may be the only whole one left
+            dst, swap, overwrite = _damaged_name(dst_fs, dst), None, False
+            report.saved_as = dst
         if _plain_local(dst_fs, dst):
             copy_mode(local_src, part)
         _finish(dst_fs, part, dst, info, overwrite, cancel, swap)
@@ -406,6 +414,18 @@ def _copy_rescue(src_fs: FileSystem, src: str, local_src: str, dst_fs: FileSyste
     _drop_note(dst_fs, part)                           # the note of a normal copy that stopped at the bad sector, if any
     carry_tags(src_fs, src, dst_fs, dst, tags_lost)
     return report
+
+
+def _damaged_name(fs: FileSystem, dst: str) -> str:
+    stem, ext = os.path.splitext(fs.basename(dst))
+    n = 1
+    while True:
+        name = fs.join(fs.dirname(dst), f"{stem} (damaged{f' {n}' if n > 1 else ''}){ext}")
+        try:
+            fs.stat(name)
+        except FileNotFoundError:
+            return name
+        n += 1
 
 
 def resumed_part(dst: str) -> bool:

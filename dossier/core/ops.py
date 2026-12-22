@@ -24,7 +24,7 @@ from typing import Callable, Iterable, Optional, Sequence
 
 from . import sharing
 from .drives import drive_of, is_network_path, list_drives, on_removable_drive
-from .platform import IS_WINDOWS, SERVER_SCHEMES, has_scheme, is_case_only_change, path_key, strip_longpath
+from .platform import IS_WINDOWS, SERVER_SCHEMES, has_scheme, is_case_only_change, longpath, needs_exact_path, path_key, strip_longpath
 from .progress import Cancelled, CancelToken, ProgressFn, SpeedLimit, check
 from .rescue import RescueOptions, is_bad_media
 from .transfer import Swap, carry_tags, copy_file, flush_file, move_item as _move_item, verify_copy
@@ -92,6 +92,16 @@ class Plan:
         return sum(max(op.size, 1) if op.kind is Kind.COPY or (op.kind is Kind.MOVE and not op.is_dir) else 1
                    for op in self.ops)
 
+    @property
+    def permanent_note(self) -> str:
+        """The warning of ``with_bin_note``, or "" when no older file is lost for good."""
+        return next((w for w in self.warnings if w.endswith(_BIN_NOTE_TAIL)), "")
+
+    @property
+    def left_out(self) -> list:
+        """The warnings about items this plan does not carry out, though they were asked for."""
+        return [w for w in self.warnings if w.startswith(("link skipped", "left out,", "no longer there"))]
+
     def resolve_each(self, choices: dict, fs: FileSystem) -> "Plan":
         """Settle conflicts one by one: ``choices`` maps a step number to the Resolution for that step. Steps not named
         stay in conflict. The highest step goes first, so dropping one never shifts the numbers still to be used."""
@@ -127,8 +137,7 @@ class Plan:
                             ops[j] = replace(ops[j], dst=moved, conflict=still)
                 ops[i] = replace(op, dst=new_dst, conflict="", dst_is_dir=False, dst_mtime=0.0, dst_size=0)
             else:
-                same_item = op.conflict == _SAME_ITEM or path_key(op.src) == path_key(op.dst)
-                if same_item or op.is_dir or op.dst_is_dir:
+                if not _can_overwrite(op):
                     ops[i] = replace(op, conflict=_NO_OVERWRITE)
                 elif resolution is Resolution.OVERWRITE_IF_NEWER and op.src_mtime <= op.dst_mtime:
                     drop.add(i)
@@ -180,6 +189,12 @@ class ConflictRow:
     identical: bool
     newer: bool
     older: bool
+    same_name: bool = False     # another item of this batch gets the name
+
+
+def _can_overwrite(op: "Op") -> bool:
+    """Never a folder, the item itself, or a name another item of the same batch gets: that would replace what was just put there."""
+    return not (op.is_dir or op.dst_is_dir or op.conflict in (_SAME_ITEM, SAME_NAME) or path_key(op.src) == path_key(op.dst))
 
 
 def conflict_rows(plan: "Plan", fs: FileSystem) -> list:
@@ -187,16 +202,16 @@ def conflict_rows(plan: "Plan", fs: FileSystem) -> list:
     rows = []
     for i in plan.conflicts:
         op = plan.ops[i]
-        same_item = path_key(op.src) == path_key(op.dst)
-        can = not (same_item or op.is_dir or op.dst_is_dir)
-        rows.append(ConflictRow(i, op.dst, fs.basename(op.dst), op.size, op.src_mtime, op.dst_size, op.dst_mtime, can,
-                                looks_identical(op), op.src_mtime > op.dst_mtime + 2.0, op.src_mtime < op.dst_mtime - 2.0))
+        rows.append(ConflictRow(i, op.dst, fs.basename(op.dst), op.size, op.src_mtime, op.dst_size, op.dst_mtime, _can_overwrite(op),
+                                looks_identical(op), op.src_mtime > op.dst_mtime + 2.0, op.src_mtime < op.dst_mtime - 2.0,
+                                op.conflict == SAME_NAME))
     return rows
 
 
 _SAME_ITEM = "this is the same item"
+SAME_NAME = "two items in this batch would get the same name"
 _BIN_NOTE_TAIL = "a network drive, server or USB stick has no recycle bin, and this cannot be undone"
-_NO_OVERWRITE = "a folder, or the item itself, cannot be overwritten: skip it or keep both"
+_NO_OVERWRITE = "a folder, the item itself, or another item of this batch cannot be overwritten: skip it or keep both"
 
 
 # names ---------------------------------------------------------------------------------
@@ -252,7 +267,7 @@ def _same_file(fs: FileSystem, a: str, b: str) -> bool:
     if fs.scheme or has_scheme(a) or has_scheme(b):
         return False
     try:
-        return os.path.samefile(a, b)
+        return os.path.samefile(longpath(a), longpath(b))
     except (OSError, ValueError):
         return False
 
@@ -263,7 +278,7 @@ def _placed(fs: FileSystem, src: str, dst: str, taken: set, is_dir: bool) -> dic
     fields: dict = {}
     existing = _stat(fs, dst)
     if key in taken:
-        fields["conflict"] = "two items in this batch would get the same name"
+        fields["conflict"] = SAME_NAME
     elif path_key(src) == key or (existing is not None and _same_file(fs, src, dst)):
         fields["conflict"] = _SAME_ITEM       # also one item reached by two names (a mapped drive and its network path)
     elif existing is not None:
@@ -279,6 +294,18 @@ def _placed(fs: FileSystem, src: str, dst: str, taken: set, is_dir: bool) -> dic
     return fields
 
 
+def _unsafe_name(src: str, dest_dir: str, name: str) -> str:
+    """Why an item of a server or an archive cannot get its own name on this computer ("" when it can). Such a name is whatever the other side
+    says: ``..\\..\\x.bat`` or ``C:\\x.bat`` is one name on a Linux server, and a way out of the chosen folder on Windows."""
+    return check_name(name) if has_scheme(src) and not has_scheme(dest_dir) else ""
+
+
+def local_name(name: str) -> str:
+    """``name`` as a file on this computer can have it, for a temporary copy: unchanged unless it could not be a single name here."""
+    from .catalogclient import safe_name
+    return safe_name(name) if check_name(name) else name
+
+
 def _tree_ops(fs: FileSystem, src: str, dst: str, taken: set, ops: list, warnings: list, watch=None) -> None:
     if watch is not None:
         watch(len(ops))                       # told once per folder: how far the plan is, and the place to cancel
@@ -286,7 +313,10 @@ def _tree_ops(fs: FileSystem, src: str, dst: str, taken: set, ops: list, warning
     for e in sort_entries(fs.list(src)):
         child_src = fs.join(src, fs.basename(e.path))
         child_dst = fs.join(dst, fs.basename(e.path))
-        if e.is_link:
+        why = _unsafe_name(child_src, dst, fs.basename(e.path))
+        if why:
+            warnings.append(f"left out, {why}: {child_src}")
+        elif e.is_link:
             warnings.append(f"link skipped (links are not followed): {child_src}")
         elif e.is_dir:
             _tree_ops(fs, child_src, child_dst, taken, ops, warnings, watch)
@@ -374,12 +404,19 @@ def plan_copy(fs: FileSystem, sources: Sequence[str], dest_dir: str, *, flatten:
         elif e.is_link:
             warnings.append(f"link skipped (links are not followed): {src}")
             skipped.append(src)
+        elif _unsafe_name(src, dest_dir, name):
+            warnings.append(f"left out, {_unsafe_name(src, dest_dir, name)}: {src}")
+            skipped.append(src)
         elif e.is_dir:
             if _within(fs, dest_dir, src) and path_key(dest_dir) != path_key(fs.dirname(src)):
                 blocking.append(f"cannot copy a folder into itself: {src}")
             elif flatten:
                 for f in _flat_files(fs, src, warnings):
                     if wanted is not None and not wanted(fs.basename(f.path)):
+                        continue
+                    why = _unsafe_name(f.path, dest_dir, fs.basename(f.path))
+                    if why:
+                        warnings.append(f"left out, {why}: {f.path}")
                         continue
                     dst = fs.join(dest_dir, fs.basename(f.path))
                     ops.append(Op(Kind.COPY, f.path, dst, size=f.size, src_mtime=f.mtime,
@@ -470,6 +507,10 @@ def plan_copy_paths(fs: FileSystem, source_root: str, dest_root: str, rels: Sequ
             watch(len(ops))
         parts = rel.replace(chr(92), "/").split("/")
         src = fs.join(source_root, *parts)
+        why = next((w for w in (_unsafe_name(src, dest_root, part) for part in parts) if w), "")
+        if why:
+            blocking.append(f"{rel}: {why}")
+            continue
         e = _stat(fs, src)
         if e is None:
             warnings.append(f"no longer there, left out: {src}")
@@ -566,9 +607,13 @@ def plan_move(fs: FileSystem, sources: Sequence[str], dest_dir: str, *, watch=No
         if watch is not None:
             watch(len(ops))
         e = _stat(fs, src)
-        dst = fs.join(dest_dir, new_name or fs.basename(src))
+        name = new_name or fs.basename(src)
+        dst = fs.join(dest_dir, name)
         if e is None:
             warnings.append(f"no longer there, left out: {src}")
+            skipped.append(src)
+        elif _unsafe_name(src, dest_dir, name):
+            warnings.append(f"left out, {_unsafe_name(src, dest_dir, name)}: {src}")
             skipped.append(src)
         elif path_key(src) == path_key(dst) or _same_file(fs, src, dst):
             warnings.append(f"already in that folder, left out: {src}")
@@ -678,6 +723,8 @@ def default_trash(path: str) -> None:
         from send2trash import send2trash
     except ImportError as e:  # the item stays where it is
         raise OSError("the recycle bin is not available (send2trash is not installed)") from e
+    if needs_exact_path(path):                 # the shell drops the dot or space at the end and would take the neighbour with that name
+        raise OSError("Windows' recycle bin cannot take a name that ends with a dot or a space: rename it first, or delete it permanently")
     send2trash(os.path.normpath(strip_longpath(path)))
 
 
@@ -901,6 +948,7 @@ def execute(
     flush_share = max(len(copies_all), plan.total_work // 50) if want_flush else 0        # the last 2 percent of the bar
     done = _Progress(progress, plan.total_work + verify_extra + flush_share)
     outcomes: dict = {}                              # plan index -> (OpResult, [Step])
+    copied_from: dict = {}                           # plan index -> the size and time of an original when its copy began (a folder's move)
     tags_lost: list = []                             # copies that could not get the tags of their originals
     trash_lock = threading.Lock()                    # the recycle bin is asked one item at a time
     ask_lock = threading.Lock()                      # so is the user
@@ -952,6 +1000,7 @@ def execute(
         sub_verify = (lambda d: done.partial(i, size_unit + min(d, size_unit))) if progress else None
         attempts, tries, net_tries = 0, 0, 0
         began = time.monotonic()
+        in_folder_move = op.kind is Kind.COPY and op.group > 0
         made_here = op.kind is Kind.MKDIR and opts.folder_times and bool(op.src) and _stat(fs, op.dst) is None
         while True:
             steps: list = []
@@ -960,12 +1009,17 @@ def execute(
             try:
                 report = None
                 if op.kind is Kind.FINISH_MOVE:
-                    _finish_move(op, indexed, outcomes, fs, flush=flush_moves)
+                    _finish_move(op, indexed, outcomes, fs, copied_from, flush=flush_moves)
                 else:
+                    if in_folder_move:
+                        copied_from[i] = _version(fs, op.src)
                     report = _run_op(op, fs, steps, sub, cancel, safe_trasher, limit, opts.native_copy,
                                      sub_verify if opts.verify and not rescuing else False, tags_lost, flush=flush_moves,
                                      rescue=rescue_opts if rescuing else None)
-                outcome = OpResult(op, "done", attempts=attempts, damage=report if report is not None and report.damaged else None)
+                damage = report if report is not None and report.damaged else None
+                if damage is not None and damage.saved_as:
+                    op = replace(op, dst=damage.saved_as, overwrite=False)
+                outcome = OpResult(op, "done", attempts=attempts, damage=damage)
                 done.finish(i, unit)
                 network_down.clear()                 # something worked: the network is back
                 if made_here:
@@ -1095,10 +1149,15 @@ def _flush_pass(outcomes: dict, done: _Progress, share: int, cancel) -> None:
         done.finish(-1 - n, each)
 
 
-def _finish_move(op: Op, indexed: list, outcomes: dict, fs: FileSystem, flush: bool = False) -> None:
+def _version(fs: FileSystem, path: str) -> tuple:
+    e = fs.stat(path)
+    return e.size, e.mtime
+
+
+def _finish_move(op: Op, indexed: list, outcomes: dict, fs: FileSystem, copied_from: dict, flush: bool = False) -> None:
     """The last step of a folder moved to another drive. Only when every file of the folder was copied (and has
-    the size of its original) are the originals removed, then the folders that are empty by then; otherwise
-    nothing is touched and the user is told. ``flush`` pushes every copy to the device first (a stick or a share),
+    the size of its original, which was not changed since: ``copied_from``) are the originals removed, then the folders that
+    are empty by then; otherwise nothing is touched and the user is told. ``flush`` pushes every copy to the device first (a stick or a share),
     so the originals never go while the copies are only in the cache. Nothing is journaled: this move has no undo."""
     members = [(i, o) for i, o in indexed if o.group == op.group and o.kind in (Kind.COPY, Kind.MKDIR)]
     files = [(i, o) for i, o in members if o.kind is Kind.COPY]
@@ -1121,6 +1180,9 @@ def _finish_move(op: Op, indexed: list, outcomes: dict, fs: FileSystem, flush: b
             except OSError as e:
                 raise OSError(f"the copy of {fs.basename(o.src)} could not be written through to the device ({e.strerror or e}), "
                               f"so nothing was removed from {op.src}") from e
+    changed = [o for i, o in files if _version(fs, o.src) != copied_from[i]]
+    if changed:
+        raise OSError(f"{fs.basename(changed[0].src)} was changed while the folder was being moved, so nothing was removed from {op.src}")
     stuck = []
     for _i, o in files:
         try:
