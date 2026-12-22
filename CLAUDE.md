@@ -116,6 +116,14 @@ Follows Ianitor's 2482A (a treemap "Space map" in Dossier, own task). The Space 
   come from the file table, and the window says so. Same result list.
 - **116A:** no deleted files in Dossier's search (RodaFind covers them in the PE).
 
+## Cloud services through rclone (the owner, 2026-12-22, cards 130-135, all as recommended; page C:\Temp\Claude\dossier-rclone\index.html)
+Phase H7 of `docs/home-and-servers-review.md`, section 18. `core/rcloneclient.py` runs `rclone rcd` per connection behind `SftpFileSystem("rclone")`.
+- **130A:** rclone is found on the PATH, else in `tools`; on Windows the pinned 1.76.1 zip is offered for download (sha256 checked). Never bundled.
+- **131A:** Dossier's own encrypted `rclone.conf` in the settings folder (never the owner's); its key is in the system password store.
+- **132A:** the add dialog is made from `rclone config providers`. **133B:** OneDrive, Dropbox and Box say "the service's own bin"; every other service says permanent.
+- **134A:** every copy goes through `core/transfer.py`; no rclone-side copy yet. **135A:** one `rcd` per connected remote, 127.0.0.1 only, a fresh password in its environment.
+- Drive letters (rclone mount plus WinFsp, with the WinFsp notice and link) are the second step and wait for the owner's word. Not tested against a real cloud service.
+
 ## Explorer mode (the owner, 2026-12-16, questions 117-123, all as recommended; page C:\Temp\Claude\dossier-explorer-mode\index.html)
 Follows the 2026-12-13 spec line (the single-pane Explorer view is a goal) and the owner's pick that Roda starts Dossier as a
 separate program (not embedded, not rebuilt in WPF). Dossier's side built in 2026-12-16#01 (`gui/explorer_mode.py`); Roda's

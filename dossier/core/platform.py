@@ -28,7 +28,7 @@ def has_scheme(path: str) -> bool:
     return bool(_SCHEME.match(path))
 
 
-SERVER_SCHEMES = ("sftp://", "scp://", "webdav://", "ftp://", "opds://", "subsonic://", "gdrive://")
+SERVER_SCHEMES = ("sftp://", "scp://", "webdav://", "ftp://", "opds://", "subsonic://", "gdrive://", "rclone://")
 
 
 def is_full_path(path: str) -> bool:

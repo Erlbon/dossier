@@ -636,7 +636,7 @@ def plan_delete(fs: FileSystem, sources: Sequence[str], *, to_trash: bool = True
     warnings: list = []
     skipped: list = []
     blocking: list = []
-    no_bin = 0
+    no_bin = binned = 0
     _check_sources_writable(fs, sources, "delete", blocking)
     for src in _clean_sources(fs, sources, "delete", blocking):
         e = _stat(fs, src)
@@ -648,8 +648,12 @@ def plan_delete(fs: FileSystem, sources: Sequence[str], *, to_trash: bool = True
             ops.append(Op(Kind.DELETE, src, is_dir=e.is_dir, size=e.size, src_mtime=e.mtime,
                           to_trash=to_trash and not on_network))
             no_bin += on_network
+            binned += on_network and fs.has_bin(src)
     if ops and not to_trash:
         warnings.append("these items will be deleted permanently and cannot be brought back")
+    elif no_bin and binned == no_bin:                             # a cloud service that keeps deleted files for a while (card 133B)
+        warnings.append(f"{no_bin} item{'s are' if no_bin != 1 else ' is'} on a cloud service: Dossier cannot bring "
+                        f"{'them' if no_bin != 1 else 'it'} back, but the service keeps {'them' if no_bin != 1 else 'it'} in its own bin for a while")
     elif no_bin:
         warnings.append(f"{no_bin} item{'s are' if no_bin != 1 else ' is'} on a network drive, server or USB stick, which has no recycle bin: "
                         f"{'they' if no_bin != 1 else 'it'} will be deleted permanently and cannot be brought back")
