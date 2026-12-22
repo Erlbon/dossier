@@ -20,6 +20,7 @@ from dataclasses import dataclass, field, replace
 from typing import Callable, Optional
 
 from .checksums import hash_file
+from .platform import has_scheme, longpath
 from .progress import CancelToken, check
 from .search import Criteria, search
 from .vfs import FileSystem
@@ -73,6 +74,15 @@ def _ends_digest(fs: FileSystem, path: str, size: int) -> tuple:
     return h.hexdigest(), False
 
 
+def _identity(fs: FileSystem, path: str) -> Optional[tuple]:
+    """What tells that two paths are one file on the disk (a junction, a mapped drive and its network path, a hard link): deleting one of
+    them is deleting the only copy, or frees nothing. None where the system has no such answer."""
+    if fs.scheme or has_scheme(path):
+        return None
+    st = os.stat(longpath(path))
+    return (st.st_dev, st.st_ino) if st.st_ino else None
+
+
 def _gather(fs: FileSystem, roots: list, min_size: int, name: str, cancel, progress) -> tuple:
     seen: dict = {}
     scanned = 0
@@ -102,6 +112,7 @@ def find_duplicates(fs: FileSystem, roots: list, *, min_size: int = 1, name: str
 
     # step 2: the ends of the files
     by_ends: dict = {}
+    met: set = set()                                         # the identity of every file so far: one file by two paths is no duplicate
     done = 0
     for group in sized:
         for e in group:
@@ -109,6 +120,10 @@ def find_duplicates(fs: FileSystem, roots: list, *, min_size: int = 1, name: str
             done += 1
             progress("Comparing the start and the end of files", done, result.candidates)
             try:
+                identity = _identity(fs, e.path)
+                if identity is not None and identity in met:
+                    continue
+                met.add(identity)
                 digest, complete = _ends_digest(fs, e.path, e.size)
             except (OSError, ValueError, AttributeError):
                 result.unreadable += 1

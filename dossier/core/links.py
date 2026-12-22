@@ -53,6 +53,11 @@ def _is_junction(path: str, st) -> bool:
     return IS_WINDOWS and bool(getattr(st, "st_file_attributes", 0) & 0x400) and not stat.S_ISLNK(st.st_mode)
 
 
+def is_link(path: str, st) -> bool:
+    """Whether ``path`` (``st`` is its ``lstat``) leads somewhere else: a symbolic link or a junction."""
+    return stat.S_ISLNK(st.st_mode) or _is_junction(path, st)
+
+
 def inspect(path: str) -> LinkInfo:
     """What ``path`` is. Never raises: a path that cannot be read is an ordinary item."""
     try:
@@ -60,7 +65,7 @@ def inspect(path: str) -> LinkInfo:
     except OSError:
         return LinkInfo()
     info = LinkInfo()
-    if stat.S_ISLNK(st.st_mode) or _is_junction(path, st):
+    if is_link(path, st):
         info.kind = SYMLINK if stat.S_ISLNK(st.st_mode) else JUNCTION
         try:
             info.target = strip_longpath(os.readlink(path))

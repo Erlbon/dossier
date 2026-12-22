@@ -124,3 +124,14 @@ def test_the_line_break_can_be_changed_on_purpose(tmp_path):
     save_document(doc, doc.text)
     assert open(path, "rb").read() == b"a\r\nb\r\n"
     assert encode_text(doc, "x\ny") == b"x\r\ny"
+
+
+def test_the_tags_of_a_file_survive_a_save(tmp_path):
+    from dossier.core import filetags
+    path = make(tmp_path, b"one\n")
+    if not filetags.can_hold_tags(path):
+        pytest.skip("this drive cannot hold tags")
+    filetags.write_tags(path, filetags.Tags(tags=["work"], rating=4, note="keep"))
+    save_document(load_document(path), "two\n")
+    t = filetags.read_tags(path)
+    assert (t.tags, t.rating, t.note) == (["work"], 4, "keep") and open(path, "rb").read() == b"two\n"

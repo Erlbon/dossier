@@ -30,6 +30,25 @@ def zip_parts(path: str):
     return rest[:at], rest[at + 2:].strip("/")
 
 
+def _contents(source: str, top: str, watch=lambda n: None) -> tuple:
+    """``(items, skipped)`` of a source to put into a zip: ``(name inside, path, is_dir, state)`` each, and what cannot go in. The state
+    (size and time) tells whether a file is still the one that went in."""
+    items, skipped = [], []
+    for arc, path, is_dir in zipwrite._walk(source, top, skipped, None):
+        watch(len(items))
+        st = os.stat(path)
+        items.append((arc, path, is_dir, None if is_dir else (st.st_size, st.st_mtime_ns)))
+    return items, skipped
+
+
+def _unchanged(source: str, top: str, items: list) -> bool:
+    """Whether ``source`` still holds exactly ``items``."""
+    try:
+        return _contents(source, top) == (items, [])
+    except OSError:                                                      # something in it went away meanwhile
+        return False
+
+
 def _size_text(n: int) -> str:
     return f"{n / 1048576:,.1f} MB" if n >= 1048576 else f"{n:,} bytes"
 
@@ -72,22 +91,28 @@ class ZipEditMixin:
             reason = zipwrite.why_not_editable(archive)
             if reason:
                 raise zipwrite.ZipWriteError(reason)
-            add, files, size = [], 0, 0
+            add, files, size, skipped, whole = [], 0, 0, [], {}
+            own = os.path.basename(archive).casefold()
             for source in sources:
-                top = os.path.basename(source.rstrip("/" + chr(92)))
-                for arc, path, is_dir in zipwrite._walk(source, (inside + "/" if inside else "") + top, [], None):
-                    watch(len(add))
+                top = (inside + "/" if inside else "") + os.path.basename(source.rstrip("/" + chr(92)))
+                items, left = _contents(source, top, lambda n: watch(len(add) + n))
+                for arc, path, is_dir, state in items:
+                    if not is_dir and os.path.basename(path).casefold() == own and os.path.samefile(path, archive):
+                        raise zipwrite.ZipWriteError(f"{os.path.basename(archive)} is among the items, and a zip cannot be put into itself")
                     add.append((arc, None if is_dir else path))
                     if not is_dir:
                         files += 1
-                        size += os.path.getsize(path)
+                        size += state[0]
+                skipped += left
+                if not left:
+                    whole[source] = (top, items)
             with zipfile.ZipFile(archive) as z:
                 have = {n.rstrip("/") for n in z.namelist()}
             clash = sum(1 for arc, _p in add if arc in have)
-            return add, files, size, clash
+            return add, files, size, clash, skipped, whole
 
         def then(found) -> None:
-            add, files, size, clash = found
+            add, files, size, clash, skipped, whole = found
             if not add:
                 self._say("Nothing to put into the zip")
                 return
@@ -96,30 +121,42 @@ class ZipEditMixin:
                     f"The zip is written again as a new file that replaces the old one. {self._bin_note(archive)}")
             if clash:
                 text += f"{chr(10) * 2}{clash:,} entr{'ies' if clash != 1 else 'y'} with the same name will be replaced."
+            if skipped:
+                text += (f"{chr(10) * 2}{len(skipped):,} item{'s' if len(skipped) != 1 else ''} cannot go in: {skipped[0][0]} "
+                         f"({skipped[0][1]}){' and more' if len(skipped) > 1 else ''}."
+                         + (" What holds them is copied, and stays where it is." if move else ""))
             if move and any(no_recycle_bin(s) for s in sources):
                 text += f"{chr(10)}The originals are deleted for good once the zip is written (no recycle bin where they are)."
             elif move:
                 text += f"{chr(10)}The originals go to the {self._bin_name()} once the zip is written."
             if not self.dialogs.confirm(title, text, "Move" if move else "Copy"):
                 return
-            self._write_into_zip(archive, add, sources if move else [], title)
+            self._write_into_zip(archive, add, whole if move else {}, title)
 
         self._plan_in_background("Reading the items", build, then)
 
     def _bin_name(self) -> str:
         return "recycle bin"
 
-    def _write_into_zip(self, archive: str, add: list, to_delete: list, title: str) -> None:
+    def _write_into_zip(self, archive: str, add: list, originals: dict, title: str) -> None:
+        """Write ``add`` into the zip. ``originals`` (a move) are the sources that went in whole, each with what ``_contents`` said of
+        it: one that is still the same afterwards is deleted, one that changed meanwhile stays."""
         trasher = os.remove if no_recycle_bin(archive) else (self.trasher or default_trash)
 
         def work(progress, cancel):
-            return zipwrite.rewrite(archive, add=add, cancel=cancel, progress=progress, trasher=trasher)
+            result = zipwrite.rewrite(archive, add=add, cancel=cancel, progress=progress, trasher=trasher)
+            return result, [s for s, (top, items) in originals.items() if _unchanged(s, top, items)]
 
-        def finished(result) -> None:
+        def finished(outcome) -> None:
+            result, to_delete = outcome
             for panel in (self.left, self.right):
                 panel.refresh()
             self._say(f"Put {result.files:,} entries into {os.path.basename(archive)}" if not to_delete else
                       f"Moved into {os.path.basename(archive)}; the originals are being deleted")
+            changed = [s for s in originals if s not in to_delete]
+            if changed:
+                self.dialogs.info(title, f"{changed[0]}{' and others' if len(changed) > 1 else ''} changed while the zip was written, so "
+                                         "the original stays where it is.")
             if to_delete:
                 plan = plan_delete(self.fs, to_delete, to_trash=True)
                 if plan.ops and not plan.blocking:

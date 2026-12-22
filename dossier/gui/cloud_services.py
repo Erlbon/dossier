@@ -162,7 +162,11 @@ class CloudServicesMixin:
                               failed_title="Download rclone")
 
     def _cloud_program_ready(self, conn: servers.Connection, exe: str) -> None:
-        key = rcloneclient.config_key(servers.get_secret, servers.set_secret)
+        try:
+            key = rcloneclient.config_key(servers.get_secret, servers.set_secret, self.rclone_conf())
+        except OSError as e:
+            self.dialogs.info("Add a Cloud Service", str(e))
+            return
         if not key:
             self.dialogs.info("Add a Cloud Service", "This computer has no password store, and Dossier keeps the key to its cloud settings "
                               "there, so a cloud service cannot be added here.")
@@ -204,20 +208,30 @@ class CloudServicesMixin:
         exe = self.rclone_exe()
         key = servers.get_secret(rcloneclient.KEY_ACCOUNT)
         if not (exe and key):
-            self.dialogs.info("Connect", "The program rclone, or the key to Dossier's cloud settings, is missing on this computer. "
-                              "Add the cloud service again.")
+            self.dialogs.info("Connect", "The program rclone was not found, or the key to your cloud connections could not be read from the "
+                              "system's password store. Try again, or add a cloud service to see which it is.")
             return
         conf = self.rclone_conf()
 
+        token = {}
+
         def open_it(progress, cancel):
+            token["cancel"] = cancel
             progress(0, 0)
             client = rcloneclient.RcloneClient(exe, conf, key, conn.host)
-            client.connect()
+            client.connect(cancel)
             return client
 
-        run_in_background(self, self.cmd_runner, f"Opening {conn.name}", open_it,
-                          on_result=lambda client: self._cloud_connected(conn, client, then), tracked=self._size_jobs,
-                          indeterminate=True, failed_title="Connect")
+        def opened(client) -> None:
+            if token["cancel"].cancelled:                        # also when it was connected at that very moment
+                if client is not None:
+                    client.close()
+                self._say("Cancelled")
+                return
+            self._cloud_connected(conn, client, then)
+
+        run_in_background(self, self.cmd_runner, f"Opening {conn.name}", open_it, on_result=opened, tracked=self._size_jobs,
+                          indeterminate=True, partial_on_cancel=True, failed_title="Connect")
 
     def _cloud_connected(self, conn: servers.Connection, client, then) -> None:
         session = Session(conn.authority(), client, read_only=conn.read_only, scheme=conn.protocol, service=conn.service)

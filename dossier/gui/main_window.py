@@ -7,7 +7,6 @@ and cancel, undoable with Ctrl+Z.
 from __future__ import annotations
 
 import os
-import shutil
 import threading
 from typing import Optional
 
@@ -22,7 +21,7 @@ from ..core.ops import (Plan, conflict_rows, plan_copy, plan_delete, plan_move)
 from ..core.home import ADD_NETWORK, TAILDROP_RECEIVE, HomeFileSystem, HomeProvider, RouterFileSystem, removable_from_home
 from ..core.commandline import Placeholders, expand, run_command
 from ..core import patterns, search, stage, viewmodes
-from ..core.platform import IS_WINDOWS, has_scheme, is_elevated, machine_name, path_key, set_window_border
+from ..core.platform import IS_WINDOWS, find_program, has_scheme, is_elevated, machine_name, path_key, set_window_border
 from ..core.selection import SelectionStore
 from redactor_common.gui.update_controller import UpdateController
 
@@ -177,7 +176,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self.fs = fs or LocalFileSystem()
         self.trasher = trasher
         self.launch_terminal = terminal_launcher or default_launcher      # tests pass a recorder: no windows, no UAC
-        self._which = which or shutil.which
+        self._which = which or find_program
         self.dialogs = dialogs or Dialogs(self)
         self.settings = self._open_settings(settings_path)
         self.init_frost()
@@ -1109,8 +1108,9 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self._size_thread.start()
 
     # commands -------------------------------------------------------------------------------
-    def _settle(self, plan: Plan) -> Optional[Plan]:
-        """Show blocking problems, ask about conflicts. Returns a plan ready to run, or None."""
+    def _settle(self, plan: Plan, *, permanent_told: bool = False) -> Optional[Plan]:
+        """Show blocking problems, ask about conflicts, and about older files that are lost for good where there is no recycle bin
+        (``permanent_told``: the caller's own question said so, or this run asks nothing). Returns a plan ready to run, or None."""
         if plan.blocking:
             self.dialogs.info(plan.title, "\n".join(plan.blocking))
             return None
@@ -1129,6 +1129,9 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
                 return None
             if not plan.ops:
                 return None
+        if plan.permanent_note and not permanent_told and not self.dialogs.confirm(
+                "Replace Permanently", plan.permanent_note + ".", "Replace permanently"):
+            return None
         return plan
 
     # the system clipboard: Ctrl+C / Ctrl+X / Ctrl+V, also with Explorer and other file managers ----------
@@ -1292,6 +1295,9 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
             if not ed.close():                       # the user cancelled a save question: stay open
                 event.ignore()
                 return
+        if not self.finish_write_backs():
+            event.ignore()
+            return
         self._closing = True
         self.error_log.stop()                         # the hooks go back to Python's own: they must not outlive the window
         stage.clean_up(everything=True)              # what a drag out of an archive or a server copied for another program

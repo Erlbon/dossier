@@ -2,6 +2,30 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-23#01 -- Sixteen fixes against losing files (the review of 2026-12-22, findings 1-16)
+
+- **Synchronize:** an item whose other side is a link or could not be read is "Not compared" and left alone. A mirror used to delete
+  everything opposite a folder that could not be opened. The same holds for `dossier compare --sync` and the assistant.
+- **Permanent is always said first:** Synchronize names what is deleted for good; a copy, move, paste or drop that replaces files where
+  there is no recycle bin asks "Replace Permanently" (a planned copy that asks no questions still does not). `dossier delete`,
+  `dups --delete` and `compare --sync mirror_*` refuse there without `--permanent`. Items a copy leaves out (links, impossible names) are
+  named when it ends.
+- **Editing a file on a server (F4):** on SFTP and SCP the new version is written beside the old one, with its owner and permissions,
+  and takes its place when complete. Where that is not possible, and on FTP, the file is still written over. An edit that could not be
+  written back stays on this computer after Dossier closes, and a closing window waits for a write that is under way.
+- **Copy and move:** two items of one batch with the same name never overwrite each other; names from a server or an archive that lead
+  out of the chosen folder are left out; a name that ends in a dot or a space is no longer taken for its neighbour; a folder moved to
+  another drive keeps its originals when one was changed meanwhile; a damaged rescue copy goes beside an older file as
+  "name (damaged).ext" instead of replacing it.
+- **Move into a zip** deletes only what went in whole and has not changed since, says what cannot go in, and refuses to put a zip into itself.
+- **Duplicates:** one file reached by two routes (a junction, a mapped drive, a hard link) is no longer a duplicate of itself.
+- **Notepad:** saving keeps the file's tags, rating, label and note.
+- **Cloud services and WebDAV:** a file whose size the service does not say is fetched whole (rclone) or its size is asked for (WebDAV; a
+  file it still does not tell is refused), never copied as an empty file. A key that cannot be read from the password store is never
+  replaced. Uploads and moves have no 10-minute limit. rclone ends when the connection closes, fails or is cancelled.
+- **Helper programs** (git, 7-Zip, gdu, tailscale, ssh, rclone, the terminals) are never taken from the current folder.
+- Not tried on a real server, cloud service, network drive, USB stick or recycle bin.
+
 ## 2026-12-22#01 -- Cloud services through rclone (cards 130-135)
 
 - **New type "Cloud service through rclone"** in Add a Server: OneDrive, Dropbox, S3, Backblaze B2 and about 60 more, as folders

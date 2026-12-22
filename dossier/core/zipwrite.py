@@ -27,6 +27,7 @@ from redactor_common.core.zip_rewrite import (Action, NewEntry, RewriteCancelled
                                               write_new_archive, zip_date_time)
 
 from . import archives
+from .links import is_link
 from .progress import Cancelled, CancelToken, check
 
 ZIP_BASED = (".zip", ".cbz", ".epub", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".jar", ".apk", ".xpi", ".kmz",
@@ -115,7 +116,7 @@ def _should_cancel(cancel: Optional[CancelToken]) -> Callable[[], bool]:
 def _walk(source: str, arc_top: str, skipped: list, cancel):
     """(arcname, path, is_dir) for the source and everything below it; links are skipped (never followed)."""
     st = os.lstat(source)
-    if stat.S_ISLNK(st.st_mode):
+    if is_link(source, st):
         skipped.append((source, "a link"))
         return
     if not stat.S_ISDIR(st.st_mode):

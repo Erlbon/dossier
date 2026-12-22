@@ -218,6 +218,23 @@ def test_delete_goes_to_the_bin_a_dry_run_does_nothing_and_permanent_is_the_only
     assert doc["dry_run"] is True and doc["steps"] == 1 and doc["results"][0]["op"] == "delete"
 
 
+def test_where_there_is_no_recycle_bin_a_delete_needs_permanent(tmp_path, capsys, bin_dir, monkeypatch):
+    from dossier.core import ops
+    monkeypatch.setattr(ops, "is_network_path", lambda path: "net" in path)
+    left, right = tmp_path / "left", tmp_path / "net"
+    put(left / "keep.txt")
+    for name in ("keep.txt", "extra.txt"):
+        put(right / name)
+    put(right / "copy.txt", b"same" * 100)
+    put(right / "copy2.txt", b"same" * 100)
+    for argv in (["delete", str(right / "extra.txt")], ["compare", str(left), str(right), "--sync", "mirror_right"],
+                 ["dups", str(right), "--min-size", "10", "--delete"]):
+        code, _o, err = run(capsys, *argv)
+        assert code == 2 and "--permanent" in err and len(os.listdir(right)) == 4
+    code, _o, _e = run(capsys, "delete", str(right / "extra.txt"), "--permanent")
+    assert code == 0 and not (right / "extra.txt").exists()
+
+
 # dups, compare ----------------------------------------------------------------------------------------------------------------------------------
 def test_dups_reports_groups_and_deletes_only_the_extras_leaving_one_copy(tmp_path, capsys, bin_dir):
     put(tmp_path / "a" / "x.dat", b"S" * 3000, T0)

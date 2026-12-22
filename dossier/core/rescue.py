@@ -192,6 +192,7 @@ class RescueReport:
     holes: list = field(default_factory=list)
     out_of_time: bool = False          # a time limit was reached: some of the holes were not tried again
     seconds_on_bad_areas: float = 0.0
+    saved_as: str = ""                 # where the damaged copy went when an older file has its name (that one was left as it is)
 
     @property
     def lost(self) -> int:
@@ -212,6 +213,8 @@ class RescueReport:
                 + (f" and {more} more place{'s' if more != 1 else ''}" if more > 0 else ""))
         if self.out_of_time:
             text += "; the time limit for a failing disk was reached, so not every place was tried twice"
+        if self.saved_as:
+            text += f"; the older file there was kept, and the damaged copy is beside it as {os.path.basename(self.saved_as)}"
         return text
 
 

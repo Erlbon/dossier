@@ -117,7 +117,7 @@ class SubsonicClient(CatalogClient):
                 number = (f"{_int(song.get('discNumber'))}-" if len(discs) > 1 else "") + (f"{track:02d} " if track else "")
             mime = str(song.get("contentType") or "")
             suffix = str(song.get("suffix") or "").lstrip(".") or EXTENSIONS.get(mime, "").lstrip(".")
-            name = safe_name(number + title) + ("." + suffix if suffix else "")
+            name = safe_name(number + title) + ("." + safe_name(suffix) if suffix else "")
             out.append((name, Node("file", str(song.get("id")), _int(song.get("size")), _when(song.get("created")), mime)))
         return out
 

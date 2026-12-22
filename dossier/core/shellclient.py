@@ -202,6 +202,13 @@ class ShellClient:
         stamp = datetime.fromtimestamp(int(mtime), timezone.utc).strftime("%Y%m%d%H%M.%S")
         self._check(f"TZ=UTC touch -t {stamp} -- {quote(path)}", path)
 
+    def make_like(self, old: str, new: str) -> None:
+        """Make ``new``, empty, with the permissions and the owner of ``old``; an error when the server refuses that."""
+        self._check(f"cp -p -- {quote(old)} {quote(new)} && : > {quote(new)}", new)
+        owners = {tuple(line.split()[2:4]) for line in self._check(f"ls -ldn -- {quote(old)} {quote(new)}", new).splitlines()}
+        if len(owners) != 1:                                             # cp says nothing when it may not give the file away
+            raise PermissionError(errno.EACCES, "the owner could not be kept", new)
+
     def readlink(self, path: str) -> str:
         return self._check(f"readlink -- {quote(path)}", path).strip()
 

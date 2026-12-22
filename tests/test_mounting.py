@@ -7,6 +7,7 @@ import pytest
 
 from dossier.core import mounting
 from dossier.core.mounting import NFS, SMB, clean_address, free_letters
+from dossier.core.platform import windows_program
 
 B = chr(92)
 
@@ -29,9 +30,9 @@ def test_free_letters_skip_used_ones_and_a_b():
 @pytest.mark.skipif(sys.platform != "win32", reason="the commands are built for Windows")
 def test_the_commands_never_carry_a_password():
     smb = mounting.build_command(SMB, B * 2 + "nas" + B + "media", "Y:")
-    assert smb == ["net", "use", "Y:", B * 2 + "nas" + B + "media", "/persistent:no"]
+    assert smb == [windows_program("net.exe"), "use", "Y:", B * 2 + "nas" + B + "media", "/persistent:no"]
     nfs = mounting.build_command(NFS, "nas:/export", "")
-    assert nfs[0] == "mount" and nfs[-1] == "*" and not any("pass" in a.lower() for a in smb + nfs)
+    assert nfs[0] == windows_program("mount.exe") and nfs[-1] == "*" and not any("pass" in a.lower() for a in smb + nfs)
 
 
 def test_the_nfs_check_looks_for_mount_exe_without_admin_rights(tmp_path, monkeypatch):
@@ -103,7 +104,7 @@ def test_ticking_mount_runs_the_system_command_and_saves_nothing(world, monkeypa
     answer(win, monkeypatch, SMB, "//nas/media", mount=True, letter="Y:")
     win.add_network_share()
     pump(win, lambda: d.outputs)
-    assert seen and seen[0][:3] == ["net", "use", "Y:"] and win._saved_list("home/network") == []
+    assert seen and seen[0][:3] == [windows_program("net.exe"), "use", "Y:"] and win._saved_list("home/network") == []
 
 
 def test_nfs_is_always_mounted_and_the_dialog_says_so(world, monkeypatch):
@@ -130,7 +131,7 @@ def test_the_window_mounts_through_the_runner_and_shows_what_the_system_said(wor
     win.mount_runner = fake
     win.mount_share_with(SMB, "//nas/media", "Y:")
     pump(win, lambda: d.outputs)
-    assert seen and seen[0][:3] == ["net", "use", "Y:"]
+    assert seen and seen[0][:3] == [windows_program("net.exe"), "use", "Y:"]
     assert "completed successfully" in d.outputs[-1][1] and "Mounted" in d.outputs[-1][0]
 
 
