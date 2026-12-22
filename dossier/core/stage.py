@@ -14,6 +14,7 @@ import tempfile
 import time
 from typing import Optional, Sequence
 
+from .ops import local_name
 from .progress import CancelToken, check
 from .vfs import FileSystem
 
@@ -38,7 +39,7 @@ def _copy_tree(fs: FileSystem, src: str, dst: str, budget: list, cancel: Optiona
         os.makedirs(dst, exist_ok=True)
         for child in fs.list(src):
             if child.name != "..":
-                _copy_tree(fs, child.path, os.path.join(dst, child.name), budget, cancel)
+                _copy_tree(fs, child.path, os.path.join(dst, local_name(child.name)), budget, cancel)
         return
     budget[0] -= entry.size
     if budget[0] < 0:
@@ -57,7 +58,7 @@ def stage(fs: FileSystem, paths: Sequence[str], cancel: Optional[CancelToken] = 
     out = []
     taken: set = set()
     for path in paths:
-        name = fs.basename(path.rstrip("/" + chr(92))) or "item"
+        name = local_name(fs.basename(path.rstrip("/" + chr(92))) or "item")
         base, ext = os.path.splitext(name)
         n = 1
         while name.lower() in taken:

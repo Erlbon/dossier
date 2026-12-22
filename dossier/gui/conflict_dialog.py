@@ -26,7 +26,7 @@ _WHEN = "%Y-%m-%d %H:%M"
 
 def default_choice(row: ConflictRow) -> Resolution:
     """What a row starts as: identical files are skipped, a newer copy replaces, anything else keeps both."""
-    if row.identical:
+    if row.identical and not row.same_name:
         return Resolution.SKIP
     if row.can_overwrite and row.newer:
         return Resolution.OVERWRITE
@@ -70,8 +70,10 @@ class ConflictDialog(OwnedDialog):
             name.setToolTip(row.path)
             self.table.setItem(r, 0, name)
             self.table.setItem(r, 1, QTableWidgetItem(self._side(row.size, row.src_mtime,
+                                                                 "" if row.same_name else
                                                                  "newer" if row.newer else "older" if row.older else "same time")))
-            self.table.setItem(r, 2, QTableWidgetItem(self._side(row.dst_size, row.dst_mtime, "")))
+            self.table.setItem(r, 2, QTableWidgetItem("another item in this batch" if row.same_name
+                                                      else self._side(row.dst_size, row.dst_mtime, "")))
             combo = QComboBox()
             for label, res in CHOICES:
                 if res is Resolution.OVERWRITE and not row.can_overwrite:

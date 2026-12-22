@@ -4,6 +4,8 @@ import hashlib
 import io
 import os
 import shutil
+import subprocess
+import sys
 import zipfile
 from datetime import datetime, timezone
 
@@ -165,11 +167,78 @@ def test_rclone_writes_seven_digits_of_a_second_and_the_time_still_reads():
     assert rcloneclient._when("2026-12-22T20:51:52.2096164+01:00") == datetime(2026, 12, 22, 19, 51, 52, 209616, tzinfo=timezone.utc).timestamp()
 
 
-def test_the_key_is_made_once_and_kept_in_the_password_store():
-    kept = {}
-    first = rcloneclient.config_key(lambda a: kept.get(a, ""), lambda a, v: kept.setdefault(a, v) and True)
-    assert first and rcloneclient.config_key(lambda a: kept.get(a, ""), lambda a, v: False) == first
-    assert rcloneclient.config_key(lambda a: "", lambda a, v: False) == ""
+def test_the_key_is_made_once_and_kept_in_the_password_store(tmp_path):
+    kept, conf = {}, str(tmp_path / "rclone.conf")
+    first = rcloneclient.config_key(lambda a: kept.get(a, ""), lambda a, v: kept.setdefault(a, v) and True, conf)
+    assert first and rcloneclient.config_key(lambda a: kept.get(a, ""), lambda a, v: False, conf) == first
+    assert rcloneclient.config_key(lambda a: "", lambda a, v: False, conf) == ""
+
+
+def test_a_key_that_cannot_be_read_never_replaces_the_one_of_an_existing_file(tmp_path):
+    conf = tmp_path / "rclone.conf"
+    conf.write_text("# Encrypted rclone configuration File")
+    written = []
+    with pytest.raises(OSError, match="nothing was changed"):
+        rcloneclient.config_key(lambda a: "", lambda a, v: written.append(v) or True, str(conf))
+    assert written == []
+
+
+def without_rclone(monkeypatch, answers):
+    """A client whose calls are answered by ``answers(call, params, timeout)``: no program is started."""
+    client = RcloneClient("rclone", "conf", KEY, "r")
+    monkeypatch.setattr(client, "_rc", lambda call, params=None, path="", timeout=600: answers(call, params, timeout))
+    return client
+
+
+def test_a_file_of_unknown_size_is_copied_whole_and_no_transfer_has_a_time_limit(monkeypatch, tmp_path):
+    limits = []
+
+    def answers(call, params, timeout):
+        if call == "operations/stat":
+            return {"item": {"Name": "doc", "Size": -1, "ModTime": "2026-12-22T10:00:00Z", "IsDir": False}
+                    if params["remote"] == "doc.docx" else None}
+        limits.append(timeout)
+        folder = params["dstFs"] if os.path.isdir(params["dstFs"]) else None
+        if folder:
+            with open(os.path.join(folder, params["dstRemote"]), "wb") as f:
+                f.write(b"a document")
+        return {}
+    client = without_rclone(monkeypatch, answers)
+    fs = SftpFileSystem("rclone")
+    monkeypatch.setattr(RcloneClient, "closed", False)
+    fs.add_session(Session("rc-test", client, read_only=False, scheme="rclone"))
+    copy_file(fs, ROOT + "/doc.docx", LocalFileSystem(), str(tmp_path / "doc.docx"))
+    assert (tmp_path / "doc.docx").read_bytes() == b"a document" and limits == [None]          # fetched once
+    with fs.open_write(ROOT + "/up.bin") as f:
+        f.write(b"x")
+    assert limits == [None, None]
+    client.close()
+
+
+def test_closing_and_a_failed_or_cancelled_start_end_the_program(monkeypatch):
+    def start(cancel=None, answers=lambda *a: {}):
+        client = without_rclone(monkeypatch, answers)
+        real = subprocess.Popen
+        monkeypatch.setattr(rcloneclient.subprocess, "Popen",
+                            lambda argv, **kw: real([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.DEVNULL))
+        try:
+            client.connect(cancel)
+        finally:
+            monkeypatch.setattr(rcloneclient.subprocess, "Popen", real)
+            started.append(client._proc)
+        return client
+
+    def refused(*a):
+        raise PermissionError("the service refused the sign-in")
+    started = []
+    start().close()
+    with pytest.raises(PermissionError):
+        start(answers=refused)
+    token = CancelToken()
+    token.cancel()
+    with pytest.raises(Cancelled):
+        start(token)
+    assert len(started) == 3 and all(p.poll() is not None for p in started)
 
 
 def fake_download(body: bytes):

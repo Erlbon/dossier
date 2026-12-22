@@ -5,6 +5,7 @@ import sys
 import pytest
 
 from dossier.core import scripts
+from dossier.core.platform import windows_program
 
 WINDOWS = pytest.mark.skipif(sys.platform != "win32", reason="Windows scripts")
 
@@ -41,7 +42,7 @@ def test_a_script_really_runs_in_its_own_folder_whatever_the_folder_is_called(tm
 def test_a_powershell_script_is_started_as_explorers_run_with_powershell():
     launch = scripts.launch_for("C:\\x\\it's.ps1")
     command = launch.argv[-1]
-    assert launch.argv[0] == "powershell.exe" and "Set-ExecutionPolicy -Scope Process Bypass" in command and "AllSigned" in command
+    assert launch.argv[0] == windows_program("powershell.exe") and "Set-ExecutionPolicy -Scope Process Bypass" in command and "AllSigned" in command
     assert command.endswith("& 'C:\\x\\it''s.ps1'")
 
 

@@ -310,5 +310,16 @@ def test_a_folder_moved_to_another_drive_keeps_its_originals_when_a_copy_is_dama
     outcomes = {i: (r, []) for i, r in enumerate(result.results)}
     finish = ops.Op(ops.Kind.FINISH_MOVE, str(tmp_path / "src"), str(tmp_path / "dst"), group=plan.ops[0].group)
     with pytest.raises(OSError, match="copied with damage"):
-        ops._finish_move(finish, indexed, outcomes, fs)
+        ops._finish_move(finish, indexed, outcomes, fs, {i: ops._version(fs, op.src) for i, op in indexed})
     assert sorted(os.listdir(tmp_path / "src")) == ["a.bin", "b.bin", "c.bin"]
+
+
+def test_a_damaged_copy_never_takes_the_place_of_an_older_good_one(tmp_path, monkeypatch):
+    bad_disk(monkeypatch, {"a.bin"})
+    fs, _plan = three_files(tmp_path)
+    (tmp_path / "dst" / "a.bin").write_bytes(b"the good backup")
+    plan = plan_copy(fs, [str(tmp_path / "src" / "a.bin")], str(tmp_path / "dst")).resolve(ops.Resolution.OVERWRITE, fs)
+    result = execute(plan, fs, options=ExecOptions(workers=1, retry_delay=0), trasher=os.remove)
+    assert (tmp_path / "dst" / "a.bin").read_bytes() == b"the good backup"
+    assert (tmp_path / "dst" / "a (damaged).bin").read_bytes() == zeroed(pattern(3 * SMALL), [(SMALL, SMALL)])
+    assert "a (damaged).bin" in result.damaged[0].outcome_text

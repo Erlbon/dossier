@@ -14,12 +14,14 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QD
 
 from ..core import compare as cmp
 from ..core import sync, textdiff
+from ..core.ops import Kind
 from ..core.sizefmt import human_size
 from .owned_dialog import OwnedDialog
 from .background import run_in_background
 
 FILTERS = ((cmp.ONLY_LEFT, "Only left"), (cmp.ONLY_RIGHT, "Only right"), (cmp.LEFT_NEWER, "Newer left"),
-           (cmp.RIGHT_NEWER, "Newer right"), (cmp.DIFFERENT, "Different"), (cmp.TYPE, "File and folder"), (cmp.SAME, "Same"))
+           (cmp.RIGHT_NEWER, "Newer right"), (cmp.DIFFERENT, "Different"), (cmp.TYPE, "File and folder"), (cmp.NOT_COMPARED, "Not compared"),
+           (cmp.SAME, "Same"))
 
 
 def _side(entry) -> str:
@@ -265,13 +267,19 @@ class CompareFoldersMixin:
         if not plans:
             return
         text = f"Synchronize {left} and {right}:{chr(10)}{chr(10)}{summary.text().capitalize()}." + (
-            f"{chr(10)}{human_size(summary.bytes)} will be copied." if summary.bytes else "") + (
-            f"{chr(10)}{chr(10)}Deleted items go to the {self._bin_name()}; replaced files are overwritten." if summary.deletes_left or summary.deletes_right
-            or summary.replaced else "")
+            f"{chr(10)}{human_size(summary.bytes)} will be copied." if summary.bytes else "")
+        facts = []
+        if any(op.kind is Kind.DELETE and op.to_trash for p in plans for op in p.ops):
+            facts.append(f"Deleted items go to the {self._bin_name()}.")
+        if summary.replaced:
+            facts.append("Replaced files are overwritten.")
+        facts += [w for p in plans for w in p.warnings][:8]             # what is deleted for good, first in each plan
+        if facts:
+            text += chr(10) * 2 + chr(10).join(facts)
         if not self.dialogs.confirm("Synchronize", text, "Synchronize"):
             return
         for plan in plans:
-            ready = self._settle(plan)
+            ready = self._settle(plan, permanent_told=True)
             if ready is None:
                 return                                         # something is in the way: the reason was shown
             self._run(ready)

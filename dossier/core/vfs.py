@@ -130,6 +130,11 @@ class FileSystem(ABC):
         """An existing file opened to write on from its end; ``tell()`` is where that is."""
         raise NotWritable(path)
 
+    def make_twin(self, path: str, twin: str) -> bool:
+        """Make the empty file ``twin`` with the owner and permissions of ``path``, so it can take its place once written. False when
+        that is not possible here (or ``path`` is a link): then ``path`` itself has to be written over."""
+        return False
+
     def system_copy_path(self, path: str) -> Optional[str]:
         """The real path under which the operating system's own copy (``fastcopy``) may copy ``path`` for this file system, or None
         when it may not: then the copy goes through ``open_read`` and ``open_write``. Only the local disk says yes."""

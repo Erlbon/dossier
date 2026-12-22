@@ -12,14 +12,13 @@ its folders asks git once. Qt-free.
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from .platform import IS_WINDOWS, has_scheme
+from .platform import IS_WINDOWS, find_program, has_scheme
 
 TIMEOUT = 15.0              # seconds git may take to answer before the panel gives up on it
 CACHE_SECONDS = 3.0
@@ -53,7 +52,7 @@ class GitStatus:
 _program: dict = {}
 
 
-def git_program(which: Callable = shutil.which) -> str:
+def git_program(which: Callable = find_program) -> str:
     """The installed git ("" when there is none), found once: on PATH, else where Git for Windows installs itself."""
     if "path" not in _program:
         found = which("git") or ""

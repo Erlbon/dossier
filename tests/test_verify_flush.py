@@ -131,7 +131,7 @@ def test_a_folder_moved_to_another_drive_flushes_every_copy_before_any_original_
     copy = ops_module.Op(ops_module.Kind.COPY, "mem://src/F/a.bin", "mem://dst/F/a.bin", group=1)
     finish = ops_module.Op(ops_module.Kind.FINISH_MOVE, "mem://src/F", "mem://dst/F", is_dir=True, group=1)
     done = type("Done", (), {"status": "done"})()
-    ops_module._finish_move(finish, [(0, copy)], {0: (done,)}, fs, flush=True)
+    ops_module._finish_move(finish, [(0, copy)], {0: (done,)}, fs, {0: ops_module._version(fs, copy.src)}, flush=True)
     assert order[0] == ("flush", "mem://dst/F/a.bin") and ("remove", "mem://src/F/a.bin") in order
 
 

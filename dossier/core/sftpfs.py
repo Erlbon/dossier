@@ -316,6 +316,24 @@ class SftpFileSystem(FileSystem):
         session, remote = self._need_write(path)
         return SftpWriteFile(session.client, session.remote(remote), append=True)
 
+    def make_twin(self, path: str, twin: str) -> bool:
+        session, remote = self._need_write(path)
+        make_like = getattr(session.client, "make_like", None)          # SFTP and a shell: the others cannot keep the owner
+        if make_like is None or session.client.stat(session.remote(remote), follow=False).is_link:
+            return False
+        new = session.remote(split_path(twin)[1])
+        try:
+            make_like(session.remote(remote), new)
+            return True
+        except ConnectionError:
+            raise
+        except OSError:                                                  # no right to make files there, or to give them that owner
+            try:
+                session.client.remove(new)
+            except OSError:
+                pass
+            return False
+
     def set_mtime(self, path: str, mtime: float) -> None:
         session, remote = self._need_write(path)
         session.client.set_mtime(session.remote(remote), mtime)

@@ -199,12 +199,13 @@ def local_copy(fs: FileSystem, path: str, cancel=None, progress=None) -> str:
     """Extract one item to a temporary folder and return its path. Cleaned up when the program ends.
     ``progress(bytes_done)`` and ``cancel`` work between chunks; an item that unpacks to far more than the archive
     says it holds (a zip bomb) is stopped and removed."""
+    from .ops import local_name
     from .progress import check
     global _temp_root
     if _temp_root is None:
         _temp_root = tempfile.mkdtemp(prefix="dossier-")
     folder = tempfile.mkdtemp(dir=_temp_root)
-    target = os.path.join(folder, fs.basename(path))
+    target = os.path.join(folder, local_name(fs.basename(path)))
     limit = fs.stat(path).size + SLACK
     done = 0
     try:
@@ -226,10 +227,22 @@ def local_copy(fs: FileSystem, path: str, cancel=None, progress=None) -> str:
     return target
 
 
+_kept: set = set()                   # local copies that hold an edit not written back yet: the only place it exists
+
+
+def keep_copy(local: str, keep: bool = True) -> None:
+    """Leave the local copy ``local`` on the disk when the program ends, or (``keep`` False) let it go with the others."""
+    (_kept.add if keep else _kept.discard)(os.path.dirname(local))
+
+
 def clean_temp() -> None:
     global _temp_root
     if _temp_root:
-        shutil.rmtree(_temp_root, ignore_errors=True)
+        kept = {f for f in _kept if os.path.dirname(f) == _temp_root}
+        gone = [os.path.join(_temp_root, n) for n in os.listdir(_temp_root)] if kept and os.path.isdir(_temp_root) else [_temp_root]
+        for folder in gone:
+            if folder not in kept:
+                shutil.rmtree(folder, ignore_errors=True)
         _temp_root = None
 
 
