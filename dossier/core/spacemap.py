@@ -732,14 +732,14 @@ def fetch_checked(url: str, dest: str, sha256: str, size: int, what: str, progre
                   cancel=None, urlopen=None) -> None:
     """Download ``url`` to ``dest`` and keep it only when its sha256 is ``sha256``. Nothing is left behind when the download fails,
     is cancelled (``InterruptedError``) or does not match (``ValueError``, naming ``what``)."""
-    if urlopen is None:
-        from urllib.request import urlopen as _urlopen
-        urlopen = _urlopen
+    from urllib.request import Request, urlopen as _urlopen
+    urlopen = urlopen or _urlopen
+    request = Request(url, headers={"User-Agent": "Dossier"})             # rclone.org answers 403 to Python's own name
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     part = dest + ".part"
     digest = hashlib.sha256()
     try:
-        with urlopen(url, timeout=30) as response, open(part, "wb") as f:
+        with urlopen(request, timeout=30) as response, open(part, "wb") as f:
             total = int(response.headers.get("Content-Length") or size)
             done = 0
             while True:
