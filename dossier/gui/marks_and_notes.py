@@ -54,7 +54,7 @@ class MarksAndNotesMixin:
         """Mark (or unmark) the items of the active panel that carry every tag typed in. Reading the tags is disk work, so
         it runs on a thread with a box; nothing is marked until it has finished."""
         panel = self.active
-        if panel.is_home:
+        if panel.is_home or panel.is_map:
             return
         title = "Mark by Tag" if mark else "Unmark by Tag"
         text = self.dialogs.ask_text(title, "Tag (several, separated by commas: an item needs all of them):",

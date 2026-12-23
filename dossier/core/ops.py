@@ -63,6 +63,7 @@ class Op:
     dst_mtime: float = 0.0
     dst_size: int = 0           # the size of what is in the way (for the per-file conflict dialog)
     group: int = 0              # the steps of a folder moved to another drive belong together
+    made: bool = False          # an interrupted run already made this copy: it is compared with its original, not copied again
 
 
 class PlanNotReady(Exception):
@@ -1001,7 +1002,9 @@ def execute(
         attempts, tries, net_tries = 0, 0, 0
         began = time.monotonic()
         in_folder_move = op.kind is Kind.COPY and op.group > 0
-        made_here = op.kind is Kind.MKDIR and opts.folder_times and bool(op.src) and _stat(fs, op.dst) is None
+        made_from = None                             # the original of a folder made here: its time is read now, a move takes it away
+        if op.kind is Kind.MKDIR and opts.folder_times and op.src and _stat(fs, op.dst) is None:
+            made_from = _stat(fs, op.src)
         while True:
             steps: list = []
             attempts += 1
@@ -1022,9 +1025,9 @@ def execute(
                 outcome = OpResult(op, "done", attempts=attempts, damage=damage)
                 done.finish(i, unit)
                 network_down.clear()                 # something worked: the network is back
-                if made_here:
+                if made_from is not None:
                     with made_lock:
-                        made_folders.append(op)
+                        made_folders.append((op.dst, made_from.mtime))
                 break
             except Cancelled:
                 outcome = OpResult(op, "cancelled", attempts=attempts)
@@ -1126,9 +1129,9 @@ def execute(
 def _set_folder_times(fs: FileSystem, folders: list) -> None:
     """Give each folder the copy made the modified time of the folder it copies. Writing into a folder changes its time, so this
     comes after everything else, deepest folder first. A time that cannot be set is left (a folder's time is never worth a failure)."""
-    for op in sorted(folders, key=lambda o: len(o.dst), reverse=True):
+    for dst, mtime in sorted(folders, key=lambda f: len(f[0]), reverse=True):
         try:
-            fs.set_mtime(op.dst, fs.stat(op.src).mtime)
+            fs.set_mtime(dst, mtime)
         except Exception:   # noqa: BLE001 -- see above
             pass
 
@@ -1208,6 +1211,21 @@ def _can_rescue(fs: FileSystem, op: Op) -> bool:
         return False
 
 
+def _use_made_copy(op: Op, fs: FileSystem, cancel, flush: bool) -> None:
+    """A step whose copy an interrupted run made: proved the same by content. The original of a moved file then goes, as it would have
+    (a file of a moved folder goes with the folder, ``_finish_move``)."""
+    if _same_file(fs, op.src, op.dst):
+        raise OSError(f"{fs.basename(op.src)} and its copy are the same file (one place by two names), so nothing was changed")
+    before = _version(fs, op.src)
+    verify_copy(fs, op.src, fs, op.dst, cancel=cancel)
+    if op.kind is Kind.MOVE:
+        if flush:
+            flush_file(op.dst)
+        if _version(fs, op.src) != before:
+            raise OSError("the original was changed while it was being moved: it was kept, beside the copy made of it")
+        fs.remove(op.src)
+
+
 def _run_op(op: Op, fs: FileSystem, steps: list, progress, cancel, trasher: Trasher, throttle=None,
             native: bool = True, verify=False, tags_lost=None, flush: bool = False, rescue=None):
     """One step. A copy returns what ``copy_file`` returns (a ``RescueReport`` for a rescue copy); every other step None."""
@@ -1225,6 +1243,9 @@ def _run_op(op: Op, fs: FileSystem, steps: list, progress, cancel, trasher: Tras
             trasher(op.src)
         else:
             _remove_tree(fs, op.src, cancel)
+        return
+    if op.made:
+        _use_made_copy(op, fs, cancel, flush)
         return
     # An existing target is replaced by a swap: it moves aside only when the new data is complete, and goes to the
     # bin only when the new file is in place. Whatever fails before that leaves the old file where it was.

@@ -6,6 +6,7 @@ new file is written and put in place at the end (see ``core/zipwrite.py``).
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout)
 
@@ -168,6 +169,7 @@ class ArchiveCommandsMixin:
                     continue
                 listed = self.fs.list(archive_root(archive))
                 members = [e.path for e in listed]
+                warnings += self._unsafe_entries(archive)
                 if not members:
                     continue
                 beside = self.fs.parent(archive) or self.active.real_folder()
@@ -224,9 +226,11 @@ class ArchiveCommandsMixin:
                 raise FileExistsError(f"{dest} is a file")
             os.makedirs(dest, exist_ok=True)
             members = [e.path for e in self.fs.list(archive_root(archive))]
+            unsafe = self._unsafe_entries(archive)
             if not members:
-                raise archives.ArchiveError("the archive is empty")
-            return plan_copy(self.fs, members, dest, watch=watch)
+                raise archives.ArchiveError(unsafe[0] if unsafe else "the archive is empty")
+            plan = plan_copy(self.fs, members, dest, watch=watch)
+            return replace(plan, warnings=plan.warnings + tuple(unsafe))
 
         def then(plan) -> None:
             plan = self._settle(plan)
@@ -234,6 +238,11 @@ class ArchiveCommandsMixin:
                 self._run(plan)
 
         self._plan_in_background("Reading the archive", build, then)
+
+    def _unsafe_entries(self, archive: str) -> list:
+        """A warning for each entry whose name leads outside the folder it would be unpacked into."""
+        return [f"left out, its name leads outside the folder: {name} (in {self.fs.basename(archive)})"
+                for name in self.fs.left_out(archive_root(archive))]
 
     def _unpack_many(self, targets: list) -> None:
         """Alt+F9 with several archives marked: each into a folder of its own name beside it (no extra level when the archive holds
@@ -251,6 +260,7 @@ class ArchiveCommandsMixin:
                     continue
                 listed = self.fs.list(archive_root(archive))
                 members = [e.path for e in listed]
+                warnings += self._unsafe_entries(archive)
                 if not members:
                     continue
                 if where == "here":

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Callable, Iterable, Optional
 
+from .links import is_link
 from .platform import IS_WINDOWS, has_scheme
 from .progress import CancelToken, check
 
@@ -204,7 +205,7 @@ def _walk(paths: Iterable[str], recursive: bool, cancel: Optional[CancelToken]):
         except OSError:
             yield path, False
             continue
-        is_dir = stat.S_ISDIR(st.st_mode) and not os.path.islink(path)
+        is_dir = stat.S_ISDIR(st.st_mode) and not is_link(path, st)
         yield path, is_dir
         if recursive and is_dir:
             try:

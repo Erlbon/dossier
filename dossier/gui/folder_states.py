@@ -100,6 +100,14 @@ class StatePickerDialog(OwnedDialog):
         self._enable()
 
 
+def _unreadable(folders: list) -> str:
+    """A sentence about the folders that could not be read, or ""."""
+    if not folders:
+        return ""
+    return (f" {len(folders)} folder{'s' if len(folders) != 1 else ''} could not be read, so changes in "
+            f"{'them' if len(folders) != 1 else 'it'} are not known: {', '.join(folders[:3])}{' ...' if len(folders) > 3 else ''}")
+
+
 class ChangesDialog(OwnedDialog):
     """What changed. ``action`` is ``mark``, ``tab``, ``delete`` or ``""``; ``rels`` are the checked files (paths below the folder)."""
 
@@ -114,6 +122,7 @@ class ChangesDialog(OwnedDialog):
         counts = ", ".join(f"{changes.count(k):,} {fstates.STATUS_TEXT[k].lower()}" for k in fstates.STATUSES if changes.count(k))
         text = (counts or "Nothing has changed") + f" since {_when(state.when)}.  {_files(changes.files_now)} now, {_files(changes.files_before)} then"
         text += f"; {changes.touched:,} with a new time but the same content are not listed." if changes.touched else "."
+        text += _unreadable(changes.unreadable)
         self.summary = QLabel(text)
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
@@ -249,7 +258,7 @@ class FolderStatesMixin:
                 shown.update(done=p.bytes, total=p.total_bytes, files=p.files, all=p.total_files)
                 progress(p.bytes, p.total_bytes)
             items = manifest.build(self.fs, here, cancel=cancel, progress=report)
-            return fstates.save_state(directory, here, items)
+            return fstates.save_state(directory, here, items), [i.rel for i in items if i.rel.endswith("/")]
 
         def detail() -> str:
             return f"{shown['files']:,} of {shown['all']:,} files, {human_size(shown['done'])} of {human_size(shown['total'])}"
@@ -257,8 +266,10 @@ class FolderStatesMixin:
         run_in_background(self, self.cmd_runner, "Remembering the state of the folder", work, on_result=self._state_remembered,
                           tracked=self._size_jobs, detail=detail, failed_title="Remember This Folder's State")
 
-    def _state_remembered(self, state: fstates.State) -> None:
-        self._say(f"State remembered: {_files(state.files)}, {human_size(state.bytes)}. Use Tools > Compare > What Changed Since... later")
+    def _state_remembered(self, found: tuple) -> None:
+        state, unreadable = found
+        self._say(f"State remembered: {_files(state.files)}, {human_size(state.bytes)}. Use Tools > Compare > What Changed Since... later."
+                  + _unreadable(unreadable))
 
     # compare ----------------------------------------------------------------------------------------------------------------------
     def what_changed_since(self) -> None:
@@ -308,7 +319,8 @@ class FolderStatesMixin:
     def _changes_found(self, here: str, state: fstates.State, changes: fstates.Changes) -> None:
         if not changes.rows:
             self.dialogs.info("What Changed Since", f"Nothing has changed since {_when(state.when)}: {_files(changes.files_now)} looked at"
-                              + (f"; {changes.touched:,} have a new time but the same content." if changes.touched else "."))
+                              + (f"; {changes.touched:,} have a new time but the same content." if changes.touched else ".")
+                              + _unreadable(changes.unreadable))
             return
         dlg = ChangesDialog(self, changes, state)
         if not self._ask_changes_result(dlg) or not dlg.action:

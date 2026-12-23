@@ -277,3 +277,14 @@ def test_a_saved_cloud_connection_keeps_its_service_and_never_a_secret():
     (back,) = servers.from_json(servers.to_json([c]))
     assert back.service == "onedrive" and back.protocol == "rclone" and back.read_only
     assert "password" not in servers.to_json([c]).replace('"save_password": false', "")
+
+
+@needs_rclone
+def test_the_secrets_of_a_service_are_on_no_command_line(tmp_path, monkeypatch):
+    started, real = [], subprocess.Popen
+    monkeypatch.setattr(rcloneclient.subprocess, "Popen", lambda args, **kw: (started.append(args), real(args, **kw))[1])
+    conf = str(tmp_path / "rclone.conf")
+    rcloneclient.create_remote(EXE, conf, KEY, "s", "sftp", {"host": "example.invalid", "user": "u", "pass": "hunter2"})
+    assert started and "hunter2" not in repr(started)
+    shown = rcloneclient._run(EXE, ["config", "show", "s"], conf, KEY)
+    assert "host = example.invalid" in shown and "pass = " in shown and "hunter2" not in shown          # kept, and obscured

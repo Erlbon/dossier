@@ -81,6 +81,37 @@ def longpath(path: str) -> str:
     return _EXTENDED + full
 
 
+def stream_names(path: str) -> list:
+    """The names of the extra data streams of a file on NTFS or ReFS (not its contents, which are the stream without a name)."""
+    if not IS_WINDOWS:
+        return []
+    import ctypes
+    from ctypes import wintypes
+
+    class StreamData(ctypes.Structure):                          # WIN32_FIND_STREAM_DATA
+        _fields_ = [("size", ctypes.c_longlong), ("name", ctypes.c_wchar * 296)]
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.FindFirstStreamW.argtypes = [wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(StreamData), wintypes.DWORD]
+    kernel32.FindFirstStreamW.restype = ctypes.c_void_p
+    kernel32.FindNextStreamW.argtypes = [ctypes.c_void_p, ctypes.POINTER(StreamData)]
+    kernel32.FindClose.argtypes = [ctypes.c_void_p]
+    data, names = StreamData(), []
+    handle = kernel32.FindFirstStreamW(longpath(path), 0, ctypes.byref(data), 0)
+    if handle in (None, ctypes.c_void_p(-1).value):               # no streams, or a drive that has none
+        return []
+    try:
+        more = True
+        while more:
+            _nothing, name, kind = data.name.split(":")           # :name:$DATA
+            if name and kind == "$DATA":
+                names.append(name)
+            more = kernel32.FindNextStreamW(handle, ctypes.byref(data))
+    finally:
+        kernel32.FindClose(handle)
+    return names
+
+
 def path_key(path: str) -> str:
     """Identity key for a path: equal keys mean the same file on this system.
 
