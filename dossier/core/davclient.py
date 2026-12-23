@@ -356,16 +356,25 @@ class DavClient:
     def rmdir(self, path: str) -> None:
         if self.listdir(path):
             raise OSError(errno.ENOTEMPTY, "the folder is not empty", path)
-        self.request("DELETE", path)
+        self.remove(path)
 
     def remove(self, path: str) -> None:
-        self.request("DELETE", path)
+        self._whole(self.request("DELETE", path), path)
+
+    def _whole(self, reply: Reply, path: str) -> None:
+        """A folder is deleted or moved item by item: the answer 207 lists the ones the server could not do (RFC 4918, 9.6.1 and 9.9.4)."""
+        if reply.status != 207:
+            return
+        bad = [int(s) for s in re.findall(rb"HTTP/[\d.]+ (\d{3})", reply.body) if s >= b"300"]
+        if bad:
+            why = self._error(Reply(bad[0], {}), path)
+            raise SftpError(FAILURE, f"the server did only part of it: {len(bad)} item{'s' if len(bad) != 1 else ''} failed ({why.strerror or why})", path)
 
     def rename(self, old: str, new: str, overwrite: bool = False) -> None:
         scheme = "https" if self.secure else "http"
         port = "" if (self.secure and self.port == 443) or (not self.secure and self.port == 80) else f":{self.port}"
         destination = f"{scheme}://{self.host}{port}" + quote(new if new.startswith("/") else "/" + new, safe="/~!$&'()*+,;=:@-._")
-        self.request("MOVE", old, headers={"Destination": destination, "Overwrite": "T" if overwrite else "F"})
+        self._whole(self.request("MOVE", old, headers={"Destination": destination, "Overwrite": "T" if overwrite else "F"}), old)
 
     def set_mtime(self, path: str, mtime: float) -> None:
         return None                                                # a server dates a file when it is uploaded
@@ -414,6 +423,11 @@ class DavClient:
             raise OSError(errno.EINVAL, "a WebDAV file can only be written from its start, in order", state["path"])
         state["temp"].write(data)
         state["size"] += len(data)
+
+    def drop_handle(self, handle: bytes) -> None:
+        state = self._handles.pop(handle, None)
+        if state is not None and state["temp"] is not None:
+            state["temp"].close()
 
     def close_handle(self, handle: bytes) -> None:
         state = self._handles.pop(handle, None)

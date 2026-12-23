@@ -2,6 +2,30 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-23#03 -- The rest of the review of 2026-12-22 (findings 17-34)
+
+- **Going on after a restart (Remember Unfinished Operations):** a folder that was on its way to another drive now loses its originals once
+  every copy is proved the same by content; it used to stay behind. A copy someone edited since is asked about, never written over. A copy
+  made with a filter, options or a new name is remembered with them (up to the journal's size limit).
+- **Planned operations:** one item planned into a folder that is gone when it runs makes the folder again, not a file of that name. An
+  operation stopped at an error stays on the list. A list that cannot be read is never written over, and Dossier says so.
+- **Closing Dossier** while operations run or wait asks first ("Stop and Close"); `dossier quit` and the end of the Windows session do not.
+- **A copy is planned at once** while a long search or checksum runs; it used to wait for it.
+- **Copies:** a folder moved to another drive keeps its date; a copy that replaces a file, resumes or rescues keeps the extra NTFS streams
+  (where a download came from); a read-only copy is flushed to a stick too.
+- **Archives:** entries stored as `./name` or with an old code page can be renamed and deleted; a change that finds nothing is an error, not a
+  success. Entries whose name leads outside the folder are named when an archive is unpacked.
+- **Servers:** a WebDAV delete or move done only in part is an error; a cancelled or failed copy to WebDAV, Google Drive or a cloud service
+  no longer uploads the half file; a cloud file with `\` in its name works; a cloud service's passwords are never on a command line.
+- **The assistant** deletes, moves and renames a link itself, not what it leads to, and is told "failed" for a damaged, stopped or
+  half-done change.
+- **Manifests and What Changed Since:** a folder that could not be read is named; its files are no longer reported as deleted.
+- **Touch** (dates of a whole folder) does not follow junctions. **Trash:** read-only items can be deleted for good.
+- **Space map:** Mark All, the pattern marks and Batch Rename do nothing while the map hides the list.
+- **Tools that are batch files:** a file name with `&` or the like is passed as a name, never run; one with `%NAME%` is refused.
+- **`dossier checksum`** no longer reports success when it checked nothing. The Cancelled message offers Ctrl+Z only when there is something to undo.
+- Not tried on a real server, cloud account, network drive, USB stick or recycle bin, nor on macOS and Linux.
+
 ## 2026-12-23#02 -- The rclone download works
 
 - **Downloading rclone from Dossier** failed with "403 Forbidden": rclone.org refuses the name Python programs give by default. Dossier now

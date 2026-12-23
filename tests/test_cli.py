@@ -372,3 +372,9 @@ def test_check_can_quarantine_instead_of_renaming(tmp_path, capsys):
     assert [p for p in safe.rglob("empty.dat")]                                    # it is in the quarantine, in its own place
     code, _out, err = run(capsys, "check", str(data), "--fix", "--quarantine", "--delete-junk")
     assert code == 2 and "two different fixes" in err
+
+
+def test_a_checksum_of_nothing_is_not_a_success(tmp_path, capsys):
+    (tmp_path / "empty.txt").write_text("# only a comment\n")
+    assert run(capsys, "checksum", "--check", str(tmp_path / "empty.txt"))[0] != 0
+    assert run(capsys, "checksum", str(tmp_path))[0] != 0

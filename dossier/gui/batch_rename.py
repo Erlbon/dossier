@@ -108,7 +108,7 @@ class BatchRenameMixin:
     def _entries_to_rename(self, files_only: bool = False) -> Optional[list]:
         """The marked items of the active panel in the order of its list (the order a counter counts in)."""
         panel = self.active
-        if panel.is_home:
+        if panel.is_home or panel.is_map:
             return None
         entries = panel.marked_in_view_order()
         if panel.target_override is not None:                       # started from the right-click menu: the items it was on

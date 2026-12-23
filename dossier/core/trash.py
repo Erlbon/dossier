@@ -16,7 +16,6 @@ moved. Emptying is permanent and asked about first by the window. Reading the bi
 from __future__ import annotations
 
 import os
-import shutil
 import struct
 from dataclasses import dataclass
 from datetime import datetime
@@ -297,15 +296,15 @@ def forget_restored(items: list) -> int:
 def remove_for_good(items: list, cancel=None) -> tuple:
     """Delete ``items`` from the bin permanently, each with its record. Returns ``(removed, failed)``, ``failed`` as
     ``[(name, reason)]``."""
+    from .ops import _remove_tree
+    disk = LocalFileSystem()                       # it clears the read-only mark, and takes a link away without following it
     removed, failed = 0, []
     for item in items:
         if cancel is not None:
             cancel()
         try:
-            if item.is_dir:
-                shutil.rmtree(item.path)
-            elif os.path.lexists(item.path):
-                os.remove(item.path)
+            if os.path.lexists(item.path):
+                _remove_tree(disk, item.path)
             if os.path.lexists(item.record):
                 os.remove(item.record)
             removed += 1
@@ -322,7 +321,7 @@ def record_text(original: str, when: float, top: str = "") -> str:
 
 
 # the place ---------------------------------------------------------------------------------------------------------------------
-from .vfs import Entry, FileSystem, NotWritable          # noqa: E402 -- kept below: the record code above needs no file system
+from .vfs import Entry, FileSystem, LocalFileSystem, NotWritable          # noqa: E402 -- kept below: the record code above needs no file system
 
 
 class TrashFileSystem(FileSystem):

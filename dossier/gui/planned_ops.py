@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import time
+from dataclasses import replace
 from typing import Optional
 
 from PyQt6.QtCore import QItemSelectionModel
@@ -35,6 +36,8 @@ def result_of(job, failed: int) -> str:
         return "cancelled"
     if job.state is not JobState.DONE:
         return "failed"
+    if job.result.aborted:                        # stopped at an error: the rest was not done
+        return f"stopped, {len(job.result.failed)} failed"
     damaged = len(getattr(job.result, "damaged", None) or [])
     if damaged:                                   # a rescue copy: in place, but not whole
         return f"{damaged} copied with damage" + (f", {failed} failed" if failed else "")
@@ -74,7 +77,10 @@ class PlannedMixin:
                                      "it now with F5.")
             return
         entry = PlannedEntry(kind, tuple(sources), dest, origin=self.active.real_folder(), verify=self.act_verify.isChecked())
-        self.planned_list().add(entry)
+        problem = self.planned_list().add(entry)
+        if problem:
+            self.dialogs.info(title, f"It was not put on the list: the list could not be read or written ({problem}).")
+            return
         n = len(sources)
         count = len(self.planned_list().load())
         self._say(f"Planned: {kind} {n} item{'s' if n != 1 else ''} to {dest}. {count} on the list (Ctrl+F3 shows it)")
@@ -129,7 +135,7 @@ class PlannedMixin:
             if plan is None:
                 self._finish_planned(entry, "not run", todo, ran=False)
                 return
-            self._run(plan, remember=self.intent_for(plan, list(entry.sources), entry.dest), verify=entry.verify,
+            self._run(plan, verify=entry.verify,
                       on_done=lambda job: self._finish_planned(entry, result_of(job, self._failed_steps(job)), todo))
 
         self._plan_in_background(f"Preparing: {entry.name or default_name(entry)}", build, then)
@@ -139,7 +145,7 @@ class PlannedMixin:
         sources = [s for s in entry.sources if stat_or_none(self.fs, s) is not None]
         if not sources:
             return Plan(entry.title, blocking=("The items of this planned operation are gone: " + ", ".join(entry.sources[:3]),))
-        folder, new_name, make, problem = self._transfer_target(entry.dest, entry.dest, sources)
+        folder, new_name, make, problem = self._transfer_target(entry.dest if entry.named else entry.dest + "/", entry.dest, sources)
         if problem:
             return Plan(entry.title, blocking=(problem,))
         if zip_parts(folder) is not None:
@@ -158,7 +164,6 @@ class PlannedMixin:
             if ran and result == "done" and not current.keep:
                 self.planned_list().remove(entry.id)              # done: a one-off leaves the list
             else:
-                from dataclasses import replace
                 self.planned_list().update(replace(current, last_run=time.time() if ran else current.last_run,
                                                    last_result=result))
         self._refresh_planned_window()
@@ -167,18 +172,31 @@ class PlannedMixin:
     # Edit... --------------------------------------------------------------------------------------------------------------------
     def edit_planned(self, entry: PlannedEntry) -> Optional[PlannedEntry]:
         """The Ctrl+F5 box for a planned entry; the changed entry is saved and returned (None when cancelled)."""
-        from dataclasses import replace
         answer = self.dialogs.ask_transfer(f"Edit: {entry.title}", self._planned_summary(entry), "Save", entry.dest, entry.verify,
                                            entry.kind == "move", local="://" not in entry.dest,
                                            options={"only": entry.only, "flatten": entry.flatten, "newer": entry.newer,
                                                     "skip_same": entry.skip_same})
         if answer is None:
             return None
-        changed = replace(entry, dest=answer.dest or entry.dest, verify=answer.verify, only=answer.only, flatten=answer.flatten,
+        dest = answer.dest or entry.dest
+        changed = replace(entry, dest=dest, named=entry.named and dest == entry.dest, verify=answer.verify, only=answer.only, flatten=answer.flatten,
                           newer=answer.newer, skip_same=answer.skip_same)
         self.planned_list().update(changed)
         self._refresh_planned_window()
+        if dest != entry.dest and len(entry.sources) == 1:
+            self._note_new_name(changed)
         return changed
+
+    def _note_new_name(self, entry: PlannedEntry) -> None:
+        """A typed destination that is no folder now is the item's new name. Settled now, not when it runs: a folder that is away then
+        (an unplugged stick) must not become a file of that name."""
+        def then(target: tuple) -> None:
+            current = self.planned_list().get(entry.id)
+            if target[1] and current is not None and current.dest == entry.dest:
+                self.planned_list().update(replace(current, named=True))
+
+        self._plan_in_background("Looking at the destination",
+                                 lambda watch: self._transfer_target(entry.dest, entry.origin, list(entry.sources)), then)
 
     @staticmethod
     def _planned_summary(entry: PlannedEntry) -> str:

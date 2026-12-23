@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass, field
 from typing import Callable, Optional
@@ -193,11 +194,28 @@ def launch(tool: Tool, files: list, folder: str, other: str, starter: Optional[C
         starter(tool.command, argv, cwd)
         return argv
     if IS_WINDOWS:
-        os.startfile(tool.command, arguments=subprocess.list2cmdline(argv), cwd=cwd)          # noqa: S606 -- the user's own tool
+        os.startfile(tool.command, arguments=windows_arguments(tool, argv), cwd=cwd)          # noqa: S606 -- the user's own tool
     else:
         for command in program_commands(tool.command, argv):
             subprocess.Popen(command, cwd=cwd, start_new_session=True, stdin=subprocess.DEVNULL)
     return argv
+
+
+def windows_arguments(tool: Tool, argv: list) -> str:
+    """``argv`` as one argument line. A batch file's line is read by cmd.exe, to which ``&`` and its like outside quotes start another
+    command: a word that holds one is quoted too. No quotes stop cmd.exe from filling in a ``%NAME%``, so one that comes from a file's
+    or folder's name, and not from the tool's own line, is refused."""
+    if tool.command.lower().endswith((".bat", ".cmd")):
+        filled_in = next((m for a in argv for m in re.findall("%[^%]+%", a) if m not in tool.args), "")
+        if filled_in:
+            raise BadTool(f"a batch file cannot be given a name with {filled_in} in it: Windows would put something else there")
+    words = []
+    for a in argv:
+        word = subprocess.list2cmdline([a])
+        if not word.startswith('"') and re.search("[&|<>^()]", word):
+            word = f'"{word}{chr(92) * (len(word) - len(word.rstrip(chr(92))))}"'
+        words.append(word)
+    return " ".join(words)
 
 
 def program_commands(command: str, argv: list) -> list:

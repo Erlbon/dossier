@@ -51,7 +51,7 @@ class ArchiveError(OSError):
 
 
 # zip -------------------------------------------------------------------------------------------------
-def _zip_name(info: zipfile.ZipInfo) -> str:
+def zip_name(info: zipfile.ZipInfo) -> str:
     """The name as the user should see it. A name without the UTF-8 flag was stored in a code page: UTF-8 is
     tried first (many tools write it without the flag), then the Western European DOS page, which is what
     Windows' own zip writer used."""
@@ -110,7 +110,7 @@ class ZipBackend:
                         mtime = time.mktime(info.date_time + (0, 0, -1))
                     except (OverflowError, ValueError):
                         mtime = 0.0
-                    out.append(Member(_zip_name(info), info.is_dir(), info.file_size, mtime,
+                    out.append(Member(zip_name(info), info.is_dir(), info.file_size, mtime,
                                       bool(info.flag_bits & 0x1), info))
         except zipfile.BadZipFile as e:
             raise ArchiveError(f"not a readable zip archive: {e}") from e

@@ -264,7 +264,7 @@ class AssistantMixin:
 
     def _assistant_paths(self, payload_paths, config) -> list:
         scope = Scope(config.roots)
-        return scope.all(payload_paths if isinstance(payload_paths, list) else [])
+        return scope.items(payload_paths if isinstance(payload_paths, list) else [])
 
     def _assistant_selection(self, rid: str, payload: dict, config) -> None:
         try:
@@ -351,17 +351,13 @@ class AssistantMixin:
         return nl.join(lines)
 
     def _assistant_run(self, rid: str, plans: list) -> None:
-        state = {"left": len(plans), "done": 0, "failed": 0}
+        results: list = []
 
         def finished(job) -> None:
-            result = job.result
-            state["left"] -= 1
-            state["done"] += len(result.done) if result is not None else 0
-            state["failed"] += len(result.failed) if result is not None else 1
-            if state["left"] == 0:
+            results.append(job.result)
+            if len(results) == len(plans):
                 self._assistant_busy.discard(rid)
-                bridge.answer(rid, "failed" if state["failed"] else "done",
-                              f"{state['done']} step{'s' if state['done'] != 1 else ''} done" + (f", {state['failed']} failed" if state["failed"] else ""),
-                              done=state["done"], failed=state["failed"])
+                status, text, done, failed = planning.outcome(results)
+                bridge.answer(rid, status, text, done=done, failed=failed)
         for plan in plans:
             self._run(plan, on_done=finished)

@@ -45,7 +45,7 @@ class OperationQueueMixin:
             watch.cancel = cancel                          # for work that also reads files (skip-same by content) and stops mid-file
             return build(watch)
 
-        run_in_background(self, self.cmd_runner, title, work, on_result=then, tracked=self._plans,
+        run_in_background(self, self.plan_runner, title, work, on_result=then, tracked=self._plans,
                           detail=lambda: f"{count['n']:,} items found so far", indeterminate=True, on_end=self._update_taskbar)
         self._update_taskbar()
 
@@ -339,7 +339,8 @@ class OperationQueueMixin:
             lines = [f"{self.fs.basename(r.op.src or r.op.dst)}: {r.error}" for r in result.failed[:10]]
             self.dialogs.info("Some items failed", "\n".join(lines))
         elif job.state is JobState.CANCELLED:
-            self._say(f"Cancelled. {len(result.done)} step(s) were done; Ctrl+Z undoes them.")
+            self._say(f"Cancelled. {len(result.done)} step(s) were done" +
+                      ("; Ctrl+Z undoes the moves and renames among them." if result.action else "."))
         else:
             if unmark:
                 self.selection.remove(unmark)
