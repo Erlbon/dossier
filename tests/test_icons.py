@@ -96,7 +96,7 @@ def test_marked_items_get_a_gold_icon(win):
 def test_f_key_buttons_and_drive_chip_have_icons(win):
     assert all(not b.icon().isNull() for b in win._fkey_buttons)
     assert not win.left.drive_bar.chip.icon().isNull()
-    assert all(not a.icon().isNull() for a in win.left.drive_bar.menu.actions())
+    assert all(not a.icon().isNull() for a in win.left.drive_bar._menu_actions.values())     # the drives; Eject has no icon
 
 
 def test_a_scheme_change_repaints_the_icons(win):

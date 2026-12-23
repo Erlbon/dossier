@@ -2,7 +2,6 @@
 drives only when switched on. Read-only: the repository is never changed by looking."""
 import os
 import shutil
-import subprocess
 
 import pytest
 
@@ -11,14 +10,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from dossier.core import gitinfo  # noqa: E402
 from dossier.gui.models import GIT_COL  # noqa: E402
+from tests.helpers import git  # noqa: E402
 from tests.test_gui_commander import app, pump, world  # noqa: E402,F401
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
-
-
-def git(repo, *args):
-    subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args], check=True,
-                   capture_output=True)
 
 
 def make_repo(folder):
