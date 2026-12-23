@@ -1,11 +1,11 @@
 """Git awareness (plan 2026-11-07, cards 1-4): what git knows about a repository, read with commands that never change it."""
 import os
 import shutil
-import subprocess
 
 import pytest
 
 from dossier.core import gitinfo as G
+from tests.helpers import git
 
 GIT = shutil.which("git")
 NUL = chr(0)
@@ -93,11 +93,6 @@ def test_answers_are_kept_a_few_seconds_per_repository():
 
 
 # a real repository ----------------------------------------------------------------------------------------------------------------
-def git(repo, *args):
-    subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args], check=True,
-                   capture_output=True)
-
-
 @pytest.fixture
 def repo(tmp_path):
     if GIT is None:

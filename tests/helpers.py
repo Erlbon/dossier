@@ -13,6 +13,15 @@ def activate_window(win, timeout: int = 1500) -> None:
         QApplication.processEvents()
 
 
+def git(repo, *args) -> None:
+    """Run git in a test's own repository, as whoever this computer's git commits as (a computer may refuse any other name), and as
+    "Test" where nobody is set up."""
+    import subprocess
+    known = subprocess.run(["git", "config", "user.email"], capture_output=True).returncode == 0
+    who = [] if known else ["-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
+    subprocess.run(["git", "-C", str(repo), *who, *args], check=True, capture_output=True)
+
+
 def wait_planned(win, timeout: float = 10.0) -> None:
     """Wait until the plans the window was working out in the background are ready and have been handled. A plan still not ready
     after ``timeout`` fails here, where it says so, not later in a confusing assertion."""
