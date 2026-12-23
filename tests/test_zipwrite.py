@@ -315,7 +315,7 @@ def test_extra_fields_internal_attributes_and_names_differing_in_case_are_kept(t
         info.internal_attr = 1
         out.writestr(info, b"1")
         out.writestr("page.jpg", b"2")                                            # such cbz files exist
-    rewrite(str(z), remove=["nothing"], trasher=lambda p: os.remove(p))
+    rewrite(str(z), trasher=lambda p: os.remove(p))
     with zipfile.ZipFile(z) as back:
         kept = back.getinfo("Page.jpg")
         assert kept.extra == bytes([0x0A, 0, 4, 0]) + b"abcd" and kept.internal_attr == 1 and back.read("page.jpg") == b"2"

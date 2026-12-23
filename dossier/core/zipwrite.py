@@ -29,6 +29,7 @@ from redactor_common.core.zip_rewrite import (Action, NewEntry, RewriteCancelled
 from . import archives
 from .links import is_link
 from .progress import Cancelled, CancelToken, check
+from .zipfs import safe_parts
 
 ZIP_BASED = (".zip", ".cbz", ".epub", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".jar", ".apk", ".xpi", ".kmz",
              ".vsix", ".nupkg", ".whl", ".xlsm", ".docm", ".pptm", ".dotx", ".xltx", ".potx")
@@ -189,6 +190,11 @@ def pack(sources: Sequence[str], dest: str, level: str = "normal", store_compres
 
 
 # change a zip ----------------------------------------------------------------------------------------------------
+def _shown(info: zipfile.ZipInfo) -> str:
+    """The name the file lists show for a member (no slash at the end): legacy names decoded, ``./a`` and ``a//b`` tidied."""
+    return "/".join(safe_parts(archives.zip_name(info)) or [info.filename.rstrip("/")])
+
+
 def _under(name: str, prefix: str) -> bool:
     return name == prefix or name.startswith(prefix + "/")
 
@@ -196,7 +202,8 @@ def _under(name: str, prefix: str) -> bool:
 def rewrite(archive: str, *, remove: Sequence[str] = (), rename: Optional[dict] = None,
             add: Sequence[tuple] = (), level: str = "normal", cancel: Optional[CancelToken] = None,
             progress: Optional[Callable] = None, trasher: Optional[Callable] = None) -> WriteResult:
-    """Change a zip or zip-based file: take members (``remove``: names, a folder name takes everything below it) out, rename
+    """Change a zip or zip-based file. Names are the ones the file lists show; one that is not there is an error, not a change of
+    nothing. Take members out (``remove``: names, a folder name takes everything below it), rename
     members or folders (``rename``: old -> new), and add files (``add``: (name inside, local path) pairs; a path of ``None``
     makes an empty folder). The members that stay are copied with their own method, date and attributes and in their own order,
     so an epub's ``mimetype`` stays first and stored. The new zip is swapped in at the end and the old one goes to the
@@ -209,7 +216,7 @@ def rewrite(archive: str, *, remove: Sequence[str] = (), rename: Optional[dict] 
     added = {name.strip("/"): src for name, src in add}
 
     def new_name(name: str) -> Optional[str]:
-        """Where the member called ``name`` (no trailing slash) goes: its new name, or None when it is taken out."""
+        """Where the member shown as ``name`` goes: its new name, or None when it is taken out."""
         if any(_under(name, r) for r in remove):
             return None
         for old, new in rename.items():
@@ -219,17 +226,21 @@ def rewrite(archive: str, *, remove: Sequence[str] = (), rename: Optional[dict] 
         return None if name in added else name                   # replaced by an added item of the same name
 
     with zipfile.ZipFile(archive) as zin:
-        kept = [n for n in (new_name(zi.filename.rstrip("/")) for zi in zin.infolist()) if n is not None]
+        shown = {zi.header_offset: _shown(zi) for zi in zin.infolist()}       # by place: the shared writer reads old names its own way
+        kept = [n for n in map(new_name, shown.values()) if n is not None]
+    missing = next((n for n in [*remove, *rename] if not any(_under(s, n) for s in shown.values())), None)
+    if missing is not None:
+        raise ZipWriteError(f"{missing} is not in the archive; nothing was changed")
     names = kept + list(added)
     if len(set(names)) != len(names):                            # names differing only in case are allowed: such cbz files exist
         raise ZipWriteError("two entries would get the same name")
 
     def decide(entry, _read):
-        name = new_name(entry.name.rstrip("/"))
+        before = shown[entry.info.header_offset]
+        name = new_name(before)
         if name is None:
             return Action(drop=True)
-        target = name + "/" if entry.is_dir else name
-        return Action(rename=target) if target != entry.name else None
+        return Action(rename=name + "/" if entry.is_dir else name) if name != before else None
 
     after: list = []
     bytes_in = 0

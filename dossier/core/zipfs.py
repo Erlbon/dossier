@@ -37,7 +37,7 @@ def archive_root(path: str) -> str:
     return "zip://" + path + SEP
 
 
-def _safe_parts(name: str) -> Optional[list]:
+def safe_parts(name: str) -> Optional[list]:
     parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
     if not parts or any(p == ".." for p in parts):
         return None
@@ -52,6 +52,7 @@ class _Index:
         self.children: dict = {"": {}}          # folder -> {name: Entry}
         self.infos: dict = {}                   # inside path -> Member (files only)
         self.backend = None
+        self.left_out: list = []                # names that lead outside the archive (``../x``, ``C:/x``): not listed, not unpacked
 
 
 class ZipFileSystem(FileSystem):
@@ -137,8 +138,10 @@ class ZipFileSystem(FileSystem):
         return index
 
     def _add(self, index: _Index, archive: str, member) -> None:
-        parts = _safe_parts(member.name)
+        parts = safe_parts(member.name)
         if parts is None:
+            if member.name.replace("\\", "/").strip("./"):           # "./" is only the top folder itself
+                index.left_out.append(member.name)
             return
         is_dir = member.is_dir
         folder = ""
@@ -154,6 +157,9 @@ class ZipFileSystem(FileSystem):
                     kids[part] = Entry(part, self._base(archive) + here, True)
                 index.children.setdefault(here, {})
             folder = here
+
+    def left_out(self, path: str) -> list:
+        return self._index(self.split(path)[0]).left_out
 
     def list(self, path: str) -> list:
         archive, inside = self.split(path)

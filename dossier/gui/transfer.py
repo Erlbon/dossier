@@ -99,7 +99,7 @@ class TransferMixin:
         typed = answer.dest
 
         def build(watch):
-            folder, new_name, make, problem = self._transfer_target(typed, dest, sources)
+            folder, new_name, make, problem = (dest, "", False, "") if typed == dest else self._transfer_target(typed, dest, sources)
             if problem:
                 return Plan("Move" if move else "Copy", blocking=(problem,)), folder
             if zip_parts(folder) is not None:
@@ -127,7 +127,8 @@ class TransferMixin:
         if not has_scheme(text) and not is_full_path(text) and not (len(text) > 1 and text[1] == ":"):
             text = fs.join(default_dest, text)                   # backup -> backup inside the other panel's folder
         if into:
-            text = text.rstrip("/\\") or text
+            bare = text.rstrip("/\\")
+            text = text if not bare or bare.endswith(":") else bare          # E:\ stays: E: alone is that drive's current folder
             return text, "", stat_or_none(fs, text) is None, ""
         found = stat_or_none(fs, text)
         if found is not None and found.is_dir:
@@ -152,7 +153,9 @@ class TransferMixin:
         plan = self._settle(plan)
         if plan is None:
             return
-        self._run(plan, unmark=sources, remember=self.intent_for(plan, sources, folder))
+        # asked for with options, or under a new name: the intention does not say so, and the steps themselves are kept instead
+        plain = not (answer.only or answer.flatten or answer.newer or answer.skip_same) and answer.dest == folder
+        self._run(plan, unmark=sources, remember=self.intent_for(plan, sources, folder) if plain else None)
 
     def copy(self) -> None:
         self._transfer(move=False)

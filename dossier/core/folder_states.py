@@ -63,7 +63,7 @@ def save_state(directory: str, folder: str, items: list, when: Optional[float] =
         state_id = f"{base}-{n}"
     csv_path = os.path.join(directory, state_id + ".csv")
     manifest.write(items, csv_path)
-    state = State(state_id, folder, when, len(items), sum(i.size for i in items), csv_path)
+    state = State(state_id, folder, when, manifest.count_files(items), sum(i.size for i in items), csv_path)
     tmp = os.path.join(directory, state_id + ".json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(state.to_json(), f)
@@ -131,6 +131,7 @@ class Changes:
     touched: int = 0                 # same content, another time: counted in ``same``
     files_before: int = 0
     files_now: int = 0
+    unreadable: list = field(default_factory=list)    # folders that could not be listed, now or then: nothing is said about what is in them
 
     def count(self, status: str) -> int:
         return sum(1 for r in self.rows if r.status == status)
@@ -145,14 +146,17 @@ def _changed(old: manifest.Item, new: manifest.Item) -> bool:
 def compare(old: list, new: list, case_sensitive: bool = True) -> Changes:
     """What happened between the manifest ``old`` and the manifest ``new`` of the same folder."""
     fold = (lambda s: s) if case_sensitive else (lambda s: s.lower())
-    old_by = {fold(i.rel): i for i in old}
-    new_by = {fold(i.rel): i for i in new}
-    out = Changes(files_before=len(old), files_now=len(new))
+    old_by = {fold(i.rel): i for i in old if not i.rel.endswith("/")}
+    new_by = {fold(i.rel): i for i in new if not i.rel.endswith("/")}
+    unknown_then, unknown_now = manifest.in_unreadable(old, fold), manifest.in_unreadable(new, fold)
+    out = Changes(files_before=len(old_by), files_now=len(new_by),
+                  unreadable=sorted({i.rel for i in old + new if i.rel.endswith("/")}))
     gone, fresh = [], []
     for key, o in old_by.items():
         n = new_by.get(key)
         if n is None:
-            gone.append(o)
+            if not unknown_now(o.rel):
+                gone.append(o)
         elif _changed(o, n):
             out.rows.append(Change(n.rel, CHANGED, n.size, o.size, n.mtime))
         else:
@@ -160,7 +164,7 @@ def compare(old: list, new: list, case_sensitive: bool = True) -> Changes:
             if abs(o.mtime - n.mtime) > 2:
                 out.touched += 1
     for key, n in new_by.items():
-        if key not in old_by:
+        if key not in old_by and not unknown_then(n.rel):
             fresh.append(n)
     by_digest: dict = {}
     for o in gone:

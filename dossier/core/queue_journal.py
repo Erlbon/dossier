@@ -24,7 +24,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, fields, replace
 from typing import Optional
 
-from .ops import Kind, Op, Plan
+from .ops import Kind, Op, Plan, Resolution, conflict_rows, looks_identical
+from .transfer import read_exact
 from .vfs import FileSystem, stat_or_none
 
 MAX_ENTRIES = 50
@@ -112,8 +113,9 @@ def plan_entry(plan: Plan) -> Optional[Entry]:
 def remaining_plan(entry: Entry, fs: FileSystem) -> Plan:
     """The steps of a plan entry that are still to do. A step whose source is gone was done (or the item went away); a copy whose
     destination is already the same file (same size, same time to the second) was made before the program stopped, unless it is a
-    leftover the stopped run was still writing (``is_leftover``), which is copied again over it. Nothing else is dropped: a folder
-    step merges, and the removal after a move across drives still needs its source."""
+    leftover the stopped run was still writing (``is_leftover``), which is copied again over it. Any other file in the way that is newer
+    than the job, or that the job was not to replace, is a conflict for the owner. Nothing else is dropped: a folder step merges, and
+    a move across drives still needs its originals taken away (``_already_made``)."""
     kept = []
     for op in entry.ops:
         if op.kind is Kind.MKDIR:
@@ -123,17 +125,39 @@ def remaining_plan(entry: Entry, fs: FileSystem) -> Plan:
             src = stat_or_none(fs, op.src) if op.src else None
             if src is None:
                 continue
-            dst = stat_or_none(fs, op.dst) if op.kind is Kind.COPY and not op.is_dir else None
+            dst = stat_or_none(fs, op.dst) if op.kind in (Kind.COPY, Kind.MOVE) and not op.is_dir else None
         except OSError:
             kept.append(op)                      # cannot tell (a server that does not answer): leave the step in
             continue
-        if dst is not None and not dst.is_dir and is_leftover(dst.size, dst.mtime, src.size, entry.started):
+        if dst is None:
+            kept.append(op)
+        elif not dst.is_dir and is_leftover(fs, op.src, src.size, op.dst, dst.size, dst.mtime, entry.started):
             kept.append(replace(op, overwrite=True))     # what the stopped run was still writing: copied again over it
-            continue
-        if dst is not None and not dst.is_dir and dst.size == src.size and abs(dst.mtime - op.src_mtime) <= SAME_TIME:
-            continue
-        kept.append(op)
+        elif not dst.is_dir and dst.size == src.size and abs(dst.mtime - op.src_mtime) <= SAME_TIME:
+            kept += _already_made(op)
+        elif op.overwrite and not dst.is_dir and dst.mtime < entry.started - SAME_TIME:
+            kept.append(op)                              # the older file it was to replace
+        else:
+            kept.append(replace(op, overwrite=False, conflict="a folder is in the way" if dst.is_dir else "already exists",
+                                dst_is_dir=dst.is_dir, dst_mtime=dst.mtime, dst_size=dst.size))
     return Plan(entry.title or "Continue", tuple(kept))
+
+
+def _already_made(op: Op) -> list:
+    """What is left of a step whose copy is there: nothing of a copy; of a move, taking the original away once the copy is proved whole."""
+    moving = op.kind is Kind.MOVE or op.group
+    return [replace(op, made=True, overwrite=False, conflict="", dst_mtime=0.0, dst_size=0)] if moving else []
+
+
+def read_list(path: str) -> list:
+    """The list in a JSON file; none when there is no file yet. Raises ``OSError`` or ``ValueError`` when there is one that cannot be read:
+    writing a list made without it would lose what is in it."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return []
+    return data if isinstance(data, list) else []
 
 
 class Journal:
@@ -146,11 +170,16 @@ class Journal:
     def load(self) -> list:
         """Every entry; a missing, empty or damaged file is an empty list (never an error)."""
         try:
-            with open(self.path, encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, ValueError):
+            return self._entries()
+        except OSError:
             return []
-        items = data if isinstance(data, list) else []
+
+    def _entries(self) -> list:
+        """As ``load``, but a file that is there and cannot be opened is an ``OSError``: it must not be written over."""
+        try:
+            items = read_list(self.path)
+        except ValueError:
+            items = []
         return [e for e in (_entry_from(d) for d in items) if e is not None][:MAX_ENTRIES]
 
     def _save(self, entries: list) -> None:
@@ -170,7 +199,10 @@ class Journal:
     def add(self, entry: Entry) -> None:
         with self._lock:
             self._gone.discard(entry.id)
-            entries = [e for e in self.load() if e.id != entry.id]
+            try:
+                entries = [e for e in self._entries() if e.id != entry.id]
+            except OSError:
+                return                               # as in _save: a list that cannot be kept must never stop a copy
             entries.append(entry)
             self._save(entries[-MAX_ENTRIES:])
 
@@ -206,23 +238,45 @@ class Journal:
             self._save([])
 
 
-def is_leftover(dst_size: int, dst_mtime: float, src_size: int, started: float) -> bool:
+def is_leftover(fs: FileSystem, src: str, src_size: int, dst: str, dst_size: int, dst_mtime: float, started: float) -> bool:
     """A file the interrupted run was still writing when it stopped. A small file is copied straight to its name by the system, which
     reserves the full size at once, so a cut-off copy has the right size; but it has the time it was made, after the job started,
-    where a finished copy carries the source's time. (A file someone else wrote there in the meantime with exactly the source's size
-    would be taken for one too: it is replaced, on a drive with a recycle bin into the bin.)"""
-    return started > 0 and dst_size == src_size and dst_mtime >= started - SAME_TIME
+    where a finished copy carries the source's time. A copy someone has worked in since looks the same from outside, so both are read:
+    a leftover is its source as far as it was written, and zeros after that."""
+    if not (started > 0 and dst_size == src_size and dst_mtime >= started - SAME_TIME):
+        return False
+    cut = False
+    try:
+        with fs.open_read(src) as a, fs.open_read(dst) as b:
+            while True:
+                x, y = read_exact(a, 1 << 20), read_exact(b, 1 << 20)
+                if not y:
+                    return True
+                if not cut and x != y:
+                    at = next((i for i, (p, q) in enumerate(zip(x, y)) if p != q), len(x))
+                    cut, y = True, y[at:]
+                if cut and y.strip(bytes(1)):
+                    return False
+    except OSError:
+        return False
 
 
-def settle_leftovers(plan, fs, started: float):
+def settle_leftovers(plan: Plan, fs: FileSystem, started: float) -> Plan:
     """Settle the clashes that are only what the interrupted run (begun at ``started``) left behind: a leftover it was still writing is
-    copied again without a question, and only then a file with the source's size and time is the copy already made, skipped. Every
-    other clash stays for the owner."""
-    from .ops import Resolution, conflict_rows
-    choices = {}
+    copied again without a question, and only then a file with the source's size and time is the copy already made (``_already_made``).
+    Every other clash stays for the owner."""
+    choices: dict = {}
+    ops = list(plan.ops)
     for row in conflict_rows(plan, fs):
-        if row.can_overwrite and is_leftover(row.dst_size, row.dst_mtime, row.size, started):
+        op = ops[row.index]
+        if row.can_overwrite and is_leftover(fs, op.src, op.size, op.dst, op.dst_size, op.dst_mtime, started):
             choices[row.index] = Resolution.OVERWRITE
-        elif row.identical:
-            choices[row.index] = Resolution.SKIP
+        elif row.can_overwrite and looks_identical(op):
+            made = _already_made(op)
+            if made:
+                ops[row.index] = made[0]
+            else:
+                choices[row.index] = Resolution.SKIP
+    if ops != list(plan.ops):
+        plan = replace(plan, ops=tuple(ops))
     return plan.resolve_each(choices, fs) if choices else plan

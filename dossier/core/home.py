@@ -276,6 +276,9 @@ class RouterFileSystem(FileSystem):
     def has_bin(self, path: str) -> bool:
         return self.fs_for(path).has_bin(path)
 
+    def left_out(self, path: str) -> list:
+        return self.fs_for(path).left_out(path)
+
     # path functions go to the system the path belongs to
     @property
     def root(self) -> str:

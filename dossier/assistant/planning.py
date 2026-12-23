@@ -33,7 +33,9 @@ def checked_paths(payload: dict, roots: list) -> dict:
     action = payload.get("action")
     full = ("source_root", "destination_root") if action == "copy_paths" else ("sources", "destination", "paths", "path", "left", "right")
     scope = Scope(roots)
-    checked = {k: (scope.all(v) if isinstance(v, list) else scope.resolve(v)) for k, v in payload.items() if k in full}
+    itself = {"move": ("sources",), "delete": ("paths",), "rename": ("path",)}.get(action, ())      # what is changed in its own place
+    checked = {k: ((scope.items if k in itself else scope.all)(v) if isinstance(v, list) else
+                   (scope.item if k in itself else scope.resolve)(v)) for k, v in payload.items() if k in full}
     if action == "copy_paths":
         rels = payload.get("paths")
         bad = [w for w in (bad_relative(r) for r in rels) if w] if isinstance(rels, list) else ["paths must be a list"]
@@ -81,6 +83,20 @@ def build_plans(fs, payload: dict, roots: list, watch=None, unattended: bool = F
             _all_inside(plan, roots)
         out.append(plan)
     return Prepared(out, left_out)
+
+
+def outcome(results: list) -> tuple:
+    """``(status, message, steps done, steps failed)`` for the assistant from the ``Result`` of each plan (None: it ended without one).
+    Only a change that was carried out whole is "done"."""
+    done = sum(len(r.done) for r in results if r is not None)
+    failed = sum(len(r.failed) if r is not None else 1 for r in results)
+    damaged = sum(len(r.damaged) for r in results if r is not None)
+    stopped = any(r is not None and (r.cancelled or r.aborted) for r in results)
+    text = f"{done} step{'s' if done != 1 else ''} done"
+    text += f", {failed} failed" if failed else ""
+    text += f", {damaged} of them copied with damage (the disk could not read all of it)" if damaged else ""
+    text += "; stopped before the end, the rest was not done" if stopped else ""
+    return "failed" if failed or damaged or stopped else "done", text, done, failed
 
 
 def _without_replacing(plan: Plan) -> tuple:

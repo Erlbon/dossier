@@ -202,6 +202,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self.undo_log = UndoLog()
         self.runner = JobRunner(self.dispatcher)
         self.cmd_runner = JobRunner(self.dispatcher)      # commands wait on their own thread, never behind a copy
+        self.plan_runner = JobRunner(self.dispatcher)     # nor does the planning of a copy wait behind a long search
         self.profiles = detect(builtin_profiles(), self._which)
         self.profile = self._chosen_profile()
         self.windows_terminal = self._which("wt.exe") if IS_WINDOWS else None
@@ -224,7 +225,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self.viewers: list = []
         self.editors: list = []
         from .quit_command import QuitListener
-        self.quit_listener = QuitListener(self, self.settings.fileName(), "window", self._quit_busy, self.close)   # dossier quit
+        self.quit_listener = QuitListener(self, self.settings.fileName(), "window", self._quit_busy, self._quit_unasked)   # dossier quit
 
         self.left = Panel(self.fs, self.selection, dispatch=self.dispatcher)
         self.right = Panel(self.fs, self.selection, dispatch=self.dispatcher)
@@ -991,7 +992,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
 
     # marks -------------------------------------------------------------------------------
     def toggle_mark(self) -> None:
-        if self.active.is_home:
+        if self.active.is_home or self.active.is_map:
             return                                   # entries of the Home page are shortcuts: nothing to mark
         entry = self.active.current_entry()
         if entry is None:
@@ -1010,7 +1011,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         """``+``: ask for wildcard patterns, and optionally size, date and attributes, and mark (or, with ``-``, unmark)
         the matching items of the active panel. Files by default; a pattern ending in / is for folders. Size, date and attributes
         are tested as Search tests them (``core.search.fits``), on the listing the panel already holds."""
-        if self.active.is_home:
+        if self.active.is_home or self.active.is_map:
             return
         title = "Mark by Pattern" if mark else "Unmark by Pattern"
         last = str(self.settings.value("mark/pattern", "*.*") or "*.*")
@@ -1044,12 +1045,12 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
                   else f"Nothing matches {what}")
 
     def select_all(self) -> None:
-        if self.active.is_home:
+        if self.active.is_home or self.active.is_map:
             return
         self.selection.add(self._entry_paths())
 
     def invert_selection(self) -> None:
-        if self.active.is_home:
+        if self.active.is_home or self.active.is_map:
             return
         self.selection.invert(self._entry_paths())
 
@@ -1284,7 +1285,24 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         names = unsaved_in(self.editors)
         return f"the notepad has unsaved changes in {', '.join(names)}" if names else ""
 
+    def _quit_unasked(self) -> None:
+        self._close_unasked = True
+        self.close()
+        self._close_unasked = False                  # it may have stayed open (unsaved text): the next close asks again
+
+    def _may_stop_jobs(self) -> bool:
+        """Closing stops the operations that run or wait: asked first, unless ``dossier quit`` or the end of the Windows session closes it."""
+        n = len(self._jobs)
+        if not n or getattr(self, "_close_unasked", False) or QApplication.instance().isSavingSession():
+            return True
+        later = "They are offered again at the next start." if self.copy_settings()["remember_queue"] else "What is not done yet stays undone."
+        return self.dialogs.confirm("Close Dossier", f"{n} operation{'s are' if n != 1 else ' is'} still running or waiting "
+                                    f"({self._jobs[0].label}). Closing Dossier stops {'them' if n != 1 else 'it'}. {later}", "Stop and Close")
+
     def closeEvent(self, event) -> None:
+        if not self._may_stop_jobs():
+            event.ignore()
+            return
         self.thumbs.shutdown()                      # the thumbnail threads end before the window does
         watch = getattr(self, "_stall_watch", None)
         if watch is not None:
@@ -1308,7 +1326,8 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
             from ..assistant import bridge as assistant_bridge
             assistant_bridge.clear_state()           # an assistant must not think the window is still there
         self.stop_space_maps()                              # every gdu still reading a map is ended
-        self.cmd_runner.shutdown(wait=False, cancel_futures=True)   # a listing stuck on a dead share must not hold us
+        for runner in (self.cmd_runner, self.plan_runner):
+            runner.shutdown(wait=False, cancel_futures=True)        # a listing stuck on a dead share must not hold us
         self.settings.setValue("window/geometry", self.saveGeometry())
         self.settings.setValue("window/split", self.panel_split.sizes())
         self.settings.setValue("panel/left", self.left.path)

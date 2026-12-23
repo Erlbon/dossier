@@ -472,6 +472,14 @@ class SftpWriteFile(io.RawIOBase):
     def flush(self) -> None:
         return None
 
+    def discard(self) -> None:
+        """Close without sending: for a client that sends a file only when it closes. Any other closes as usual, what it wrote is there."""
+        drop = getattr(self._client, "drop_handle", None)
+        if drop is not None and self._handle is not None:
+            drop(self._handle)
+            self._handle = None
+        self.close()
+
     def close(self) -> None:
         if not self.closed:
             try:
