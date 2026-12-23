@@ -2,6 +2,13 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-23#02 -- The rclone download works
+
+- **Downloading rclone from Dossier** failed with "403 Forbidden": rclone.org refuses the name Python programs give by default. Dossier now
+  gives its own name when it downloads rclone or gdu. Tried for real: both downloads arrive and match their checksums.
+- The cloud fixes of build 2026-12-23#01 were tried with a real rclone 1.76.1 on local folders and a local web server: a file of unknown
+  size, closing, a failed and a cancelled start. Still not tried: a real cloud account, and a transfer of more than 10 minutes.
+
 ## 2026-12-23#01 -- Sixteen fixes against losing files (the review of 2026-12-22, findings 1-16)
 
 - **Synchronize:** an item whose other side is a link or could not be read is "Not compared" and left alone. A mirror used to delete

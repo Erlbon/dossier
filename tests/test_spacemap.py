@@ -342,9 +342,10 @@ class FakeResponse(io.BytesIO):
 def test_the_download_is_kept_only_when_its_checksum_matches(tmp_path):
     data = b"MZ" + b"x" * 200000
     good = hashlib.sha256(data).hexdigest()
-    seen = []
+    seen, asked = [], []
     path = spacemap.download_gdu(str(tmp_path / "tools"), progress=lambda d, t: seen.append((d, t)),
-                                 urlopen=lambda url, timeout: FakeResponse(data), sha256=good)
+                                 urlopen=lambda request, timeout: asked.append(request) or FakeResponse(data), sha256=good)
+    assert asked[0].full_url == spacemap.GDU_URL and asked[0].get_header("User-agent") == "Dossier"      # rclone.org refuses Python's name
     assert open(path, "rb").read() == data and seen[-1] == (len(data), len(data))
     os.remove(path)
     with pytest.raises(ValueError):
