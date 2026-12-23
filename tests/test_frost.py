@@ -23,6 +23,13 @@ def fake_screens(win):
 
 
 @pytest.fixture(autouse=True)
+def at_the_computer(monkeypatch):
+    """A remote desktop session gets no frost, and the tests may be started from one."""
+    from dossier.core import platform
+    monkeypatch.setattr(platform, "is_remote_session", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def not_frosted_afterwards():
     yield
     frost.set_active(False)
