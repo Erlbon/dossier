@@ -140,10 +140,19 @@ def _need_str(args: dict, key: str) -> str:
     return value
 
 
-def _paths(ctx: Context, value, key: str) -> list:
+def _path_list(value, key: str) -> list:
     if not isinstance(value, list) or not value or not all(isinstance(p, str) for p in value):
         raise ToolError(f"{key} must be a list of full paths")
-    return ctx.scope.all(value)
+    return value
+
+
+def _paths(ctx: Context, value, key: str) -> list:
+    return ctx.scope.all(_path_list(value, key))
+
+
+def _items(ctx: Context, value, key: str) -> list:
+    """Paths of what is changed or marked itself: a link is the link, not what it leads to."""
+    return ctx.scope.items(_path_list(value, key))
 
 
 def _folder(ctx: Context, value, key: str) -> str:
@@ -458,7 +467,7 @@ def write_manifest(ctx: Context, args: dict) -> dict:
         items = mf.build(ctx.fs, folder, job.token, progress)
         path = _report("manifest", folder, mf.to_csv(items))
         errors = [i.rel for i in items if i.error]
-        return {"folder": folder, "manifest": path, "files": len(items), "bytes": sum(i.size for i in items), "unreadable": len(errors),
+        return {"folder": folder, "manifest": path, "files": mf.count_files(items), "bytes": sum(i.size for i in items), "unreadable": len(errors),
                 "unreadable_files": errors[:50], "untrusted_content": True}
     return _as_job(ctx, "write_manifest", args, work)
 
@@ -567,17 +576,17 @@ def _selection(ctx: Context, op: str, paths: list) -> dict:
 @tool("set_selection", "Make exactly these files the shared selection (the owner sees them marked in Dossier).",
       {"paths": L("full paths")}, ("paths",), kind="selection")
 def set_selection(ctx: Context, args: dict) -> dict:
-    return _selection(ctx, "set", _paths(ctx, args.get("paths"), "paths"))
+    return _selection(ctx, "set", _items(ctx, args.get("paths"), "paths"))
 
 
 @tool("add_to_selection", "Add files to the shared selection.", {"paths": L("full paths")}, ("paths",), kind="selection")
 def add_to_selection(ctx: Context, args: dict) -> dict:
-    return _selection(ctx, "add", _paths(ctx, args.get("paths"), "paths"))
+    return _selection(ctx, "add", _items(ctx, args.get("paths"), "paths"))
 
 
 @tool("remove_from_selection", "Take files out of the shared selection.", {"paths": L("full paths")}, ("paths",), kind="selection")
 def remove_from_selection(ctx: Context, args: dict) -> dict:
-    return _selection(ctx, "remove", _paths(ctx, args.get("paths"), "paths"))
+    return _selection(ctx, "remove", _items(ctx, args.get("paths"), "paths"))
 
 
 @tool("clear_selection", "Empty the shared selection.", {}, kind="selection")
@@ -699,7 +708,7 @@ def plan_copy_paths_tool(ctx: Context, args: dict) -> dict:
       ("sources", "destination"), kind="plan")
 def plan_move_tool(ctx: Context, args: dict) -> dict:
     _need_changes(ctx)
-    sources, dest = _paths(ctx, args.get("sources"), "sources"), _folder(ctx, args.get("destination"), "destination")
+    sources, dest = _items(ctx, args.get("sources"), "sources"), _folder(ctx, args.get("destination"), "destination")
     policy = args.get("on_conflict") or "skip"
     if policy not in POLICIES:
         raise ToolError("on_conflict is skip, overwrite, keep-both or newer")
@@ -712,7 +721,7 @@ def plan_move_tool(ctx: Context, args: dict) -> dict:
       ("paths",), kind="plan")
 def plan_delete_tool(ctx: Context, args: dict) -> dict:
     _need_changes(ctx)
-    paths = _paths(ctx, args.get("paths"), "paths")
+    paths = _items(ctx, args.get("paths"), "paths")
     plan = plan_delete(ctx.fs, paths, to_trash=not bool(args.get("permanent")))
     if plan.blocking:
         raise ToolError("cannot be done: " + "; ".join(plan.blocking))
@@ -723,7 +732,7 @@ def plan_delete_tool(ctx: Context, args: dict) -> dict:
       {"path": S("full path of the item"), "new_name": S("the new name, without any folder"), **_COMMON}, ("path", "new_name"), kind="plan")
 def plan_rename_tool(ctx: Context, args: dict) -> dict:
     _need_changes(ctx)
-    path = ctx.scope.resolve(args.get("path"))
+    path = ctx.scope.item(args.get("path"))
     name = _need_str(args, "new_name")
     why = check_name(name)
     if why:
@@ -819,19 +828,21 @@ def _commit_unattended(ctx: Context, pid: str, request: dict, args: dict) -> dic
     ctx.plans.pop(pid, None)
 
     def work(job) -> dict:
-        done, failed, total = 0, [], sum(len(p.ops) for p in prepared.plans)
+        done, failed, results, total = 0, [], [], sum(len(p.ops) for p in prepared.plans)
         for plan in prepared.plans:
             if not plan.ops:
                 continue
             job.report(stage="carrying out the plan (the owner allowed it to run without asking)", steps=total, done=done)
             result = ops_core.execute(plan, ctx.fs, cancel=job.token, progress=lambda d, t: job.report(stage="copying", bytes_done=d, of=t),
                                       options=ops_core.ExecOptions())
+            results.append(result)
             done += len(result.done)
             failed += [f"{r.op.dst or r.op.src}: {r.error}" for r in result.failed]
             if result.cancelled:
                 break
-        out = {"status": "failed" if failed else "done", "done": done, "failed": len(failed),
-               "message": f"{done} step{'s' if done != 1 else ''} done without asking" + (f", {len(failed)} failed" if failed else "")
+        status, text, done, _failed = planning.outcome(results)
+        out = {"status": status, "done": done, "failed": len(failed),
+               "message": f"{text} (without asking)"
                           + (f"; {len(prepared.left_out)} left out (a file was in the way)" if prepared.left_out else "")}
         if failed:
             out["failures"] = failed[:20]

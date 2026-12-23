@@ -54,6 +54,10 @@ class FileSystem(ABC):
         """Whether what is deleted at ``path`` is kept by the service for a while, though this system has no recycle bin."""
         return False
 
+    def left_out(self, path: str) -> list:
+        """The names in the archive ``path`` that are not listed because they lead outside it."""
+        return []
+
     # Path functions. Code that handles an item's path must use these and never ``os.path``: a path of a
     # remote or virtual system (``sftp://host/a/b``) uses forward slashes on every platform. The defaults
     # are for a virtual system; the local one overrides them with ``os.path``.
@@ -221,7 +225,13 @@ class LocalFileSystem(FileSystem):
             except OSError:      # a Windows link to a folder is removed like a folder
                 os.rmdir(p)
         elif os.path.isdir(p):
-            os.rmdir(p)          # junctions too: removes the junction, never its target
+            try:
+                os.rmdir(p)      # junctions too: removes the junction, never its target
+            except PermissionError:      # a read-only folder, as a read-only file below
+                if not IS_WINDOWS:
+                    raise
+                os.chmod(p, stat.S_IWRITE | stat.S_IREAD)
+                os.rmdir(p)
         else:
             try:
                 os.remove(p)

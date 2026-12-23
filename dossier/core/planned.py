@@ -18,6 +18,8 @@ import uuid
 from dataclasses import asdict, dataclass, field, fields, replace
 from typing import Optional
 
+from .queue_journal import read_list
+
 MAX_ENTRIES = 500
 
 
@@ -25,13 +27,14 @@ MAX_ENTRIES = 500
 class PlannedEntry:
     kind: str                                    # "copy" or "move"
     sources: tuple                               # the marked items, full paths
-    dest: str                                    # where to, as the box would hold it (a folder, or a new name for one item)
+    dest: str                                    # where to: a folder, or with ``named`` a new name for the one item
     origin: str = ""                             # the folder the items were marked in
     only: str = ""                               # copy only files named like this
     flatten: bool = False
     verify: bool = False
     newer: bool = False                          # an existing file is replaced only by a newer one
     skip_same: bool = False                      # what is there already and the same is left out
+    named: bool = False                          # ``dest`` was typed in the box and is no folder: the one item's new name
     keep: bool = False                           # stays on the list after it runs
     name: str = ""                               # a kept entry's name
     added: float = field(default_factory=time.time)
@@ -85,39 +88,42 @@ class PlannedList:
 
     def load(self) -> list:
         try:
-            with open(self.path, encoding="utf-8") as f:
-                data = json.load(f)
+            return self._entries()
         except (OSError, ValueError):
             return []
-        items = data if isinstance(data, list) else []
-        return [e for e in (_entry_from(d) for d in items) if e is not None][:MAX_ENTRIES]
+
+    def _entries(self) -> list:
+        return [e for e in (_entry_from(d) for d in read_list(self.path)) if e is not None][:MAX_ENTRIES]
+
+    def _change(self, change) -> str:
+        """Write ``change(entries)``. Why it could not be done, or "": a list that cannot be read now is never written over."""
+        try:
+            self._save(change(self._entries()))
+        except (OSError, ValueError) as e:
+            return str(getattr(e, "strerror", None) or e)
+        return ""
 
     def _save(self, entries: list) -> None:
-        try:
-            if not entries:
-                if os.path.exists(self.path):
-                    os.remove(self.path)
-                return
-            os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            part = self.path + ".part"
-            with open(part, "w", encoding="utf-8") as f:
-                json.dump([e.to_json() for e in entries], f, ensure_ascii=False, indent=1)
-            os.replace(part, self.path)
-        except OSError:
-            pass
+        if not entries:
+            if os.path.exists(self.path):
+                os.remove(self.path)
+            return
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        part = self.path + ".part"
+        with open(part, "w", encoding="utf-8") as f:
+            json.dump([e.to_json() for e in entries], f, ensure_ascii=False, indent=1)
+        os.replace(part, self.path)
 
-    def add(self, entry: PlannedEntry) -> None:
-        entries = [e for e in self.load() if e.id != entry.id]
-        entries.append(entry)
-        self._save(entries[-MAX_ENTRIES:])
+    def add(self, entry: PlannedEntry) -> str:
+        """Why the entry could not be put on the list, or ""."""
+        return self._change(lambda entries: ([e for e in entries if e.id != entry.id] + [entry])[-MAX_ENTRIES:])
 
     def update(self, entry: PlannedEntry) -> None:
         """Put ``entry`` in place of the one with its id (where it was in the list); a gone entry is not brought back."""
-        entries = self.load()
-        self._save([entry if e.id == entry.id else e for e in entries])
+        self._change(lambda entries: [entry if e.id == entry.id else e for e in entries])
 
     def remove(self, entry_id: str) -> None:
-        self._save([e for e in self.load() if e.id != entry_id])
+        self._change(lambda entries: [e for e in entries if e.id != entry_id])
 
     def move(self, entry_id: str, delta: int) -> None:
         """Up (-1) or down (+1) in the running order."""
@@ -127,10 +133,13 @@ class PlannedList:
         if i is None or not 0 <= j < len(entries):
             return
         entries[i], entries[j] = entries[j], entries[i]
-        self._save(entries)
+        self._change(lambda _entries: entries)
 
     def clear(self) -> None:
-        self._save([])
+        try:
+            self._save([])
+        except OSError:
+            pass                                               # the window goes on showing what is still there
 
     def get(self, entry_id: str) -> Optional[PlannedEntry]:
         return next((e for e in self.load() if e.id == entry_id), None)

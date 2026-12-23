@@ -166,10 +166,29 @@ def providers(exe: str, conf: str, key: str) -> list:
 
 def create_remote(exe: str, conf: str, key: str, name: str, service: str, values: dict, cancel=None) -> None:
     """Add a remote called ``name`` of kind ``service`` to Dossier's file. For a service that signs in through the browser, rclone
-    opens the browser and waits; ``cancel`` ends it."""
+    opens the browser and waits; ``cancel`` ends it. The values hold passwords and keys, so they go to a running rclone: every program
+    on the computer can read a command line."""
     ensure_config(exe, conf, key)
-    args = ["config", "create", name, service] + [f"{k}={v}" for k, v in values.items() if v != ""] + ["--obscure"]
-    _run(exe, args, conf, key, cancel)
+    client = RcloneClient(exe, conf, key, name)
+    box: dict = {}
+
+    def create() -> None:
+        try:
+            client.call("config/create", {"name": name, "type": service, "parameters": {k: v for k, v in values.items() if v != ""},
+                                          "opt": {"obscure": True}})
+        except OSError as e:
+            box["error"] = e
+    try:
+        client.start(cancel)
+        thread = threading.Thread(target=create, daemon=True)
+        thread.start()
+        while thread.is_alive():
+            thread.join(0.2)
+            check(cancel)
+    finally:
+        client.close()
+    if "error" in box:
+        raise box["error"]
 
 
 def delete_remote(exe: str, conf: str, key: str, name: str) -> None:
@@ -232,6 +251,15 @@ class RcloneClient:
             raise
 
     def _connect(self, cancel) -> None:
+        self.start(cancel)
+        self._rc("operations/list", {"fs": self.fs, "remote": "", "opt": {"NoMimeType": True}})
+        check(cancel)
+
+    def call(self, name: str, params: dict) -> dict:
+        """A call that takes as long as the user does (a sign-in in the browser)."""
+        return self._rc(name, params, timeout=None)
+
+    def start(self, cancel=None) -> None:
         port = _free_port()
         password = secrets.token_urlsafe(24)
         self._auth = "Basic " + base64.b64encode(f"dossier:{password}".encode()).decode()
@@ -253,8 +281,6 @@ class RcloneClient:
                 if time.monotonic() > deadline:
                     raise ConnectionError("rclone did not answer in time")
                 time.sleep(0.1)
-        self._rc("operations/list", {"fs": self.fs, "remote": "", "opt": {"NoMimeType": True}})
-        check(cancel)
 
     def _why(self, fallback: str) -> str:
         self._log.seek(0)
@@ -322,7 +348,7 @@ class RcloneClient:
     # the tree ---------------------------------------------------------------------------------------------------------------------
     @staticmethod
     def _rel(path: str) -> str:
-        return "/".join(p for p in path.replace("\\", "/").split("/") if p and p != ".")
+        return "/".join(p for p in path.split("/") if p and p != ".")               # a backslash is part of a name there
 
     @staticmethod
     def _attrs(item: dict) -> Attrs:
@@ -464,6 +490,12 @@ class RcloneClient:
             raise OSError(errno.EINVAL, "a cloud file can only be written from its start, in order", state["path"])
         state["file"].write(data)
         state["size"] += len(data)
+
+    def drop_handle(self, handle: bytes) -> None:
+        state = self._handles.pop(handle, None)
+        if state is not None and state["dir"]:
+            state["file"].close()
+            shutil.rmtree(state["dir"], ignore_errors=True)
 
     def close_handle(self, handle: bytes) -> None:
         state = self._handles.pop(handle, None)

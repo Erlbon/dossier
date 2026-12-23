@@ -4,7 +4,8 @@ A manifest lets two copies of a folder be compared when they are on different co
 side, carry the small file across, compare the two. It is also how to check a copy after it was made.
 
 The CSV has one row per file: ``RelPath`` (below the folder, with ``/``; a ``\\`` in an older manifest is read as ``/``), ``Length``,
-``LastWriteUtc`` (ISO 8601) and ``SHA256`` (or ``ERROR: ...`` for a file that could not be read). Nothing is written next to the files.
+``LastWriteUtc`` (ISO 8601) and ``SHA256`` (or ``ERROR: ...`` for a file that could not be read). A folder that could not be listed has
+such a row too, with a ``/`` at the end of its path: what is in it is not known. Nothing is written next to the files.
 
 ``diff`` tells what is only on one side, what differs, and which of the one-sided files have their content somewhere on the other side
 under another name (renamed or moved), which is the difference between "missing" and "filed elsewhere".
@@ -44,6 +45,11 @@ class Item:
     error: str = ""
 
 
+def count_files(items: list) -> int:
+    """How many of ``items`` are files (the others are folders that could not be listed)."""
+    return sum(not i.rel.endswith("/") for i in items)
+
+
 @dataclass
 class Progress:
     files: int = 0
@@ -69,8 +75,9 @@ def _parse_utc(text: str) -> float:
     return dt.timestamp()
 
 
-def walk_files(fs: FileSystem, root: str, cancel: Optional[CancelToken] = None) -> Iterator[tuple]:
-    """``(rel, Entry)`` for every file below ``root``, in natural order; links are not followed, unreadable folders are skipped."""
+def walk_files(fs: FileSystem, root: str, unreadable: list, cancel: Optional[CancelToken] = None) -> Iterator[tuple]:
+    """``(rel, Entry)`` for every file below ``root``, in natural order; links are not followed. A folder that cannot be listed goes on
+    ``unreadable`` as an ``Item``; when it is ``root`` itself, that is an error."""
     stack = [""]
     while stack:
         check(cancel)
@@ -78,7 +85,10 @@ def walk_files(fs: FileSystem, root: str, cancel: Optional[CancelToken] = None) 
         here = fs.join(root, *rel.split("/")) if rel else root
         try:
             entries = sorted(fs.list(here), key=lambda e: natural_key(e.name))
-        except OSError:
+        except OSError as e:
+            if not rel:
+                raise
+            unreadable.append(Item(rel + "/", 0, 0.0, error=e.strerror or str(e)))
             continue
         folders = []
         for e in entries:
@@ -94,8 +104,10 @@ def walk_files(fs: FileSystem, root: str, cancel: Optional[CancelToken] = None) 
 
 def build(fs: FileSystem, root: str, cancel: Optional[CancelToken] = None,
           progress: Callable[[Progress], None] = lambda p: None) -> list:
-    """An ``Item`` for every file below ``root``. Counts first (so progress has a total), then reads every file once."""
-    files = list(walk_files(fs, root, cancel))
+    """An ``Item`` for every file below ``root``, then one for every folder that could not be listed. Counts first (so progress has a
+    total), then reads every file once."""
+    unreadable: list = []
+    files = list(walk_files(fs, root, unreadable, cancel))
     state = Progress(total_files=len(files), total_bytes=sum(e.size for _r, e in files))
     progress(state)
     items = []
@@ -127,7 +139,13 @@ def build(fs: FileSystem, root: str, cancel: Optional[CancelToken] = None,
         if state.files % 50 == 0:
             progress(state)
     progress(state)
-    return items
+    return items + unreadable
+
+
+def in_unreadable(items: list, fold: Callable[[str], str]) -> Callable[[str], bool]:
+    """A test for paths: whether one is, or is inside, a folder that ``items`` say could not be listed."""
+    folders = tuple(fold(i.rel) for i in items if i.error and i.rel.endswith("/"))
+    return lambda rel: fold(rel).startswith(folders)
 
 
 def to_csv(items) -> str:
@@ -162,7 +180,7 @@ def read(path: str) -> list:
             if not row:
                 continue
             try:
-                rel = row[at["RelPath"]].replace("\\", "/").strip("/")
+                rel = row[at["RelPath"]].replace("\\", "/").lstrip("/")
                 size = int(row[at["Length"]])
                 value = row[at["SHA256"]].strip()
             except (IndexError, ValueError):
@@ -210,6 +228,7 @@ def diff(a: list, b: list, case_sensitive: bool = True) -> Diff:
     fold = (lambda s: s) if case_sensitive else (lambda s: s.lower())
     by_a = {fold(i.rel): i for i in a}
     by_b = {fold(i.rel): i for i in b}
+    unknown_a, unknown_b = in_unreadable(a, fold), in_unreadable(b, fold)
     where_a, where_b = {}, {}
     for i in a:
         if i.digest:
@@ -217,10 +236,12 @@ def diff(a: list, b: list, case_sensitive: bool = True) -> Diff:
     for i in b:
         if i.digest:
             where_b.setdefault(i.digest, []).append(i.rel)
-    out = Diff(files_a=len(a), files_b=len(b), bytes_a=sum(i.size for i in a), bytes_b=sum(i.size for i in b))
+    out = Diff(files_a=count_files(a), files_b=count_files(b), bytes_a=sum(i.size for i in a), bytes_b=sum(i.size for i in b))
     for key, ia in by_a.items():
         ib = by_b.get(key)
-        if ib is None:
+        if ib is None and (unknown_a(ia.rel) or unknown_b(ia.rel)):
+            out.rows.append(DiffRow(ia.rel, UNREADABLE, ia.size))
+        elif ib is None:
             elsewhere = where_b.get(ia.digest, []) if ia.digest else []
             out.rows.append(DiffRow(ia.rel, ELSEWHERE_A if elsewhere else ONLY_A, ia.size, None, elsewhere[:5]))
         elif ia.error or ib.error:
@@ -230,7 +251,9 @@ def diff(a: list, b: list, case_sensitive: bool = True) -> Diff:
         else:
             out.rows.append(DiffRow(ia.rel, DIFFERENT, ia.size, ib.size))
     for key, ib in by_b.items():
-        if key not in by_a:
+        if key not in by_a and (unknown_a(ib.rel) or unknown_b(ib.rel)):
+            out.rows.append(DiffRow(ib.rel, UNREADABLE, None, ib.size))
+        elif key not in by_a:
             elsewhere = where_a.get(ib.digest, []) if ib.digest else []
             out.rows.append(DiffRow(ib.rel, ELSEWHERE_B if elsewhere else ONLY_B, ib.size, None, elsewhere[:5]))
     out.rows.sort(key=lambda r: [natural_key(p) for p in r.rel.split("/")])

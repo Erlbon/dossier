@@ -286,7 +286,7 @@ def cmd_checksum(args, out, fs) -> int:
     for p in paths:
         if p not in files:
             out.warn(f"{p}: a folder has no checksum (name its files, for example folder/*)")
-    failed = 0
+    failed = 0 if files else 1
     hashes = checksums.hash_files(fs, files, (args.algorithm,), None, lambda done, total, name: out.progress(done, total, name) if name else None)
     for h in hashes:
         if h.error:
@@ -308,6 +308,8 @@ def _check_list(args, out, fs) -> int:
     bad = 0
     with open(list_path, encoding="utf-8", errors="replace") as f:
         lines = [ln.rstrip("\r\n") for ln in f if ln.strip() and not ln.startswith("#")]
+    if not lines:
+        raise CliError(f"the list names no files, so nothing was checked: {args.check}")
     for n, line in enumerate(lines, 1):
         digest, _sp, name = line.partition(" ")
         name = name.lstrip(" *")

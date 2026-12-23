@@ -9,11 +9,12 @@ import errno
 import os
 import stat
 import uuid
+from contextlib import contextmanager
 from typing import Callable, Optional
 
 from . import fastcopy
 from . import rescue as rescue_mod
-from .platform import IS_WINDOWS, has_scheme, longpath
+from .platform import IS_WINDOWS, has_scheme, longpath, stream_names
 from .progress import CancelToken, ProgressFn, check
 from .vfs import FileSystem, NotWritable
 
@@ -33,6 +34,40 @@ def carry_tags(src_fs: FileSystem, src: str, dst_fs: FileSystem, dst: str, lost:
             lost.append(dst)
     except Exception:   # noqa: BLE001 -- see above
         pass
+
+
+def carry_streams(src_fs: FileSystem, src: str, dst_fs: FileSystem, part: str, cancel=None) -> None:
+    """Give a copy written by hand the extra NTFS streams of its original (where a download came from, what other programs keep there),
+    as the system's own copy does. Before the file takes its name and its time: writing a stream changes the time. A drive that holds none, or a stream that cannot be read, is no reason to fail the copy. Dossier's
+    own stream is ``carry_tags``'s."""
+    if not (_plain_local(src_fs, src) and _plain_local(dst_fs, part)):
+        return
+    from .filetags import STREAM
+    for name in stream_names(src):
+        if name == STREAM:
+            continue
+        try:
+            with open(f"{longpath(src)}:{name}", "rb") as r, open(f"{longpath(part)}:{name}", "wb") as w:
+                while chunk := r.read(1 << 20):
+                    check(cancel)
+                    w.write(chunk)
+        except OSError:
+            continue
+
+
+@contextmanager
+def _writing(stream):
+    """``stream`` for a ``with``: closed at the end. When the copy fails or is cancelled, a stream that is only sent to its server when
+    it closes (WebDAV, a cloud service) is thrown away instead: half a file is not worth the upload."""
+    try:
+        yield stream
+    except BaseException:
+        discard = getattr(stream, "discard", None)
+        if discard is not None:
+            discard()
+        raise
+    finally:
+        stream.close()
 
 
 def side_name(fs: FileSystem, dst: str, suffix: str, taken=None) -> str:
@@ -198,6 +233,7 @@ def copy_file(
             raise
         try:
             _check_whole(dst_fs.stat(part).size, total, src)
+            carry_streams(src_fs, src, dst_fs, part, cancel)
             if _plain_local(src_fs, src) and _plain_local(dst_fs, dst):
                 copy_mode(src, part)
             if check_part is not None:
@@ -231,7 +267,7 @@ def copy_file(
                 _finish(dst_fs, part, dst, info, overwrite, cancel, swap)
                 carry_tags(src_fs, src, dst_fs, dst, tags_lost)
                 return
-        with src_fs.open_read(src) as r, dst_fs.open_write(part) as w:
+        with src_fs.open_read(src) as r, _writing(dst_fs.open_write(part)) as w:
             while True:
                 check(cancel)
                 chunk = _read_source(r, chunk_size, local_src, done)
@@ -246,6 +282,7 @@ def copy_file(
         if done == 0 and progress:
             progress(0, total)
         _check_whole(done, total, src)
+        carry_streams(src_fs, src, dst_fs, part, cancel)
         if _plain_local(src_fs, src) and _plain_local(dst_fs, dst):
             copy_mode(src, part)
         if check_part is not None:
@@ -326,7 +363,7 @@ def _resume_from(src_fs: FileSystem, src: str, dst_fs: FileSystem, part: str, in
         with src_fs.open_read(src) as a, dst_fs.open_read(part) as b:
             a.seek(good - RESUME_CHECK)
             b.seek(good - RESUME_CHECK)
-            if _read_exact(a, RESUME_CHECK) != _read_exact(b, RESUME_CHECK):
+            if read_exact(a, RESUME_CHECK) != read_exact(b, RESUME_CHECK):
                 return 0
     except OSError:
         return 0
@@ -396,7 +433,7 @@ def _copy_rescue(src_fs: FileSystem, src: str, local_src: str, dst_fs: FileSyste
             writer = open(longpath(part), "wb")
         else:
             writer = dst_fs.open_write(part)
-        with writer as w:
+        with _writing(writer) as w:
             report = rescue_mod.rescue_copy(local_src, info.size, w, options=options, progress=progress, cancel=cancel,
                                             throttle=throttle)
         if progress and info.size == 0:
@@ -405,6 +442,7 @@ def _copy_rescue(src_fs: FileSystem, src: str, local_src: str, dst_fs: FileSyste
         if report.damaged and swap is not None:        # never in the place of an older copy, which may be the only whole one left
             dst, swap, overwrite = _damaged_name(dst_fs, dst), None, False
             report.saved_as = dst
+        carry_streams(src_fs, src, dst_fs, part, cancel)
         if _plain_local(dst_fs, dst):
             copy_mode(local_src, part)
         _finish(dst_fs, part, dst, info, overwrite, cancel, swap)
@@ -511,7 +549,7 @@ class VerifyFailed(OSError):
     """The copy does not match the original."""
 
 
-def _read_exact(stream, n: int) -> bytes:
+def read_exact(stream, n: int) -> bytes:
     """``n`` bytes unless the stream ends first (a stream may hand out less than asked)."""
     parts, have = [], 0
     while have < n:
@@ -533,8 +571,8 @@ def verify_copy(src_fs: FileSystem, src: str, dst_fs: FileSystem, dst: str, *,
     with src_fs.open_read(src) as a, dst_fs.open_read(dst) as b:
         while True:
             check(cancel)
-            x = _read_exact(a, chunk_size)
-            y = _read_exact(b, chunk_size)
+            x = read_exact(a, chunk_size)
+            y = read_exact(b, chunk_size)
             if x != y:
                 at = next((i for i in range(min(len(x), len(y))) if x[i] != y[i]), min(len(x), len(y)))
                 raise VerifyFailed(f"the copy differs from the original at byte {done + at:,}")
@@ -546,11 +584,18 @@ def verify_copy(src_fs: FileSystem, src: str, dst_fs: FileSystem, dst: str, *,
 
 
 def flush_file(path: str) -> None:
-    """Ask the operating system to write a file's data to the device now (``fsync``). Files that cannot be
-    opened for it (read-only, special) are skipped: there is nothing of ours left in the cache to push."""
-    from .platform import longpath
+    """Ask the operating system to write a file's data to the device now (``fsync``). A read-only file is flushed too: Windows wants
+    a handle that may write, so the mark is off while it is opened. One that still cannot be opened (special, held by a program) is skipped."""
+    p = longpath(path)
     try:
-        fd = os.open(longpath(path), os.O_RDWR | getattr(os, "O_BINARY", 0))
+        read_only = not os.stat(p).st_mode & stat.S_IWRITE
+        if read_only and IS_WINDOWS:
+            os.chmod(p, stat.S_IREAD | stat.S_IWRITE)
+        try:
+            fd = os.open(p, (os.O_RDWR if IS_WINDOWS or not read_only else os.O_RDONLY) | getattr(os, "O_BINARY", 0))
+        finally:
+            if read_only and IS_WINDOWS:
+                os.chmod(p, stat.S_IREAD)
     except (PermissionError, IsADirectoryError):
         return
     try:

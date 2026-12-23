@@ -383,6 +383,11 @@ class GoogleDriveClient:
         state["temp"].write(data)
         state["size"] += len(data)
 
+    def drop_handle(self, handle: bytes) -> None:
+        state = self._handles.pop(handle, None)
+        if state is not None and state["temp"] is not None:
+            state["temp"].close()
+
     def close_handle(self, handle: bytes) -> None:
         state = self._handles.pop(handle, None)
         if state is None or state["temp"] is None:

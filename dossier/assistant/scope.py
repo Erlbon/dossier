@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import os
 
-from ..core.platform import is_full_path
+from ..core.links import is_link
+from ..core.platform import IS_WINDOWS, is_full_path
 
 
 class Denied(Exception):
@@ -74,6 +75,23 @@ class Scope:
                 return real
         raise Denied(f"outside the folders the owner allows: {path}")
 
+    def item(self, path) -> str:
+        """``resolve`` for something to delete, move, rename or mark: a link stays the link itself, never the item it leads to."""
+        real = self.resolve(path)
+        if "://" in real:
+            return real
+        own = os.path.normpath(path) if IS_WINDOWS else path.rstrip("/")
+        folder, name = os.path.split(own)
+        try:
+            if name in ("", ".", "..") or not is_link(own, os.lstat(own)):
+                return real
+        except OSError:
+            return real
+        link = os.path.join(os.path.realpath(folder), name)
+        if not any(_under(os.path.normcase(link), root) for root in self._keys):
+            raise Denied(f"outside the folders the owner allows: {path}")
+        return link
+
     def contains(self, path: str) -> bool:
         try:
             self.resolve(path)
@@ -83,3 +101,6 @@ class Scope:
 
     def all(self, paths) -> list:
         return [self.resolve(p) for p in paths]
+
+    def items(self, paths) -> list:
+        return [self.item(p) for p in paths]
