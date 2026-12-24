@@ -29,8 +29,10 @@ STATUS_WORDS = {cmp.ONLY_LEFT: "only-left", cmp.ONLY_RIGHT: "only-right", cmp.LE
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dossier", description=f"{APP_NAME} on the command line. With no command (or with a folder) the window starts.",
-        epilog="What changes files can be previewed with --dry-run. Nothing is overwritten unless --on-conflict overwrite says so; what is "
-               "deleted or replaced goes to the recycle bin. --json prints one JSON document on stdout; progress and warnings go to stderr. "
+        epilog="Use --dry-run first: it shows what a command will change and changes nothing. copy and move replace a file only with "
+               "--on-conflict overwrite or newer. compare --sync and tag also replace files. Deleted and replaced files go to the recycle "
+               "bin. A network drive and (on Windows) a USB stick have no recycle bin: there they are gone for good. The command "
+               "line has no undo. --json prints one JSON document on stdout; progress and warnings go to stderr. "
                "Exit codes: 0 all went well, 1 some items failed, 2 a mistake in the command or a path that does not exist.")
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {RELEASE} (build {APP_VERSION})")
     sub = parser.add_subparsers(dest="command", metavar="command")
@@ -72,15 +74,17 @@ def build_parser() -> argparse.ArgumentParser:
     for name, text in (("copy", "copy files and folders into a folder"), ("move", "move files and folders into a folder")):
         p = command(name, text)
         p.add_argument("paths", nargs="+", metavar="path", help="the sources, then the destination folder last")
-        p.add_argument("--on-conflict", choices=sorted(POLICIES), default="skip", help="when the name is taken (default skip: nothing is overwritten)")
+        p.add_argument("--on-conflict", choices=sorted(POLICIES), default="skip",
+                       help="when the name is taken (default skip: nothing is overwritten). overwrite and newer replace the "
+                            "older file: it goes to the recycle bin, or is gone for good where there is none")
         p.add_argument("--create", action="store_true", help="make the destination folder if it does not exist")
         p.add_argument("--dry-run", action="store_true", help="show what would happen and do nothing")
         if name == "copy":
             p.add_argument("--verify", action="store_true", help="read every copy back and compare it with the original")
 
-    p = command("delete", "delete files and folders to the recycle bin")
+    p = command("delete", "delete files and folders to the recycle bin; where there is none, nothing is deleted without --permanent")
     p.add_argument("paths", nargs="+", metavar="path")
-    p.add_argument("--permanent", action="store_true", help="delete for good instead (it cannot be brought back)")
+    p.add_argument("--permanent", action="store_true", help="delete everything named for good, also where there is a recycle bin (it cannot be brought back)")
     p.add_argument("--dry-run", action="store_true", help="show what would be deleted and do nothing")
 
     p = command("dups", "find files with exactly the same content (by size, then the ends, then the whole file)")
@@ -89,7 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--name", default="", help="only files with these names ('*.jpg;*.png')")
     p.add_argument("--keep", choices=[k for k, _t in dup.KEEP_POLICIES], default="oldest", help="which copy of each group stays (default the oldest)")
     p.add_argument("--delete", action="store_true", help="delete the other copies of every group to the recycle bin (one copy always stays)")
-    p.add_argument("--permanent", action="store_true", help="with --delete: allow it where there is no recycle bin (gone for good)")
+    p.add_argument("--permanent", action="store_true", help="with --delete: also delete where there is no recycle bin (gone for good)")
     p.add_argument("--dry-run", action="store_true", help="with --delete: show what would be deleted and do nothing")
 
     p = command("compare", "compare two folders; with --sync also make them alike")
@@ -100,8 +104,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--tolerance", type=float, default=2.0, metavar="SECONDS", help="times this close are the same time (default 2)")
     p.add_argument("--exact-hour", action="store_true", help="a difference of exactly one hour is a difference (default: summer time is ignored)")
     p.add_argument("--same", action="store_true", help="also list the files that are alike")
-    p.add_argument("--sync", choices=[k for k, _t in sync.MODES], help="make the folders alike: copy and delete in this direction")
-    p.add_argument("--permanent", action="store_true", help="with --sync mirror_*: allow deletes where there is no recycle bin (gone for good)")
+    p.add_argument("--sync", choices=[k for k, _t in sync.MODES],
+                   help="make the folders alike in this direction. Every mode can replace files; the mirror modes "
+                        "also replace newer files and delete what is only on the other side")
+    p.add_argument("--permanent", action="store_true", help="with --sync mirror_*: also delete where there is no recycle bin (gone for good)")
     p.add_argument("--dry-run", action="store_true", help="with --sync: show what would be done and do nothing")
     p = command("link", "make a symbolic link, a junction (Windows, folders) or a hard link (same drive, files); nothing is replaced")
     p.add_argument("target", help="the file or folder the link leads to")
@@ -139,7 +145,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--only", action="append", default=[], metavar="RULE", help="run only this checker (repeat for several; --list shows them)")
     p.add_argument("--list", action="store_true", help="list the checkers and do nothing")
     p.add_argument("--fix", action="store_true", help="apply the obvious fixes (renames, or with --delete-junk the junk to the recycle bin)")
-    p.add_argument("--delete-junk", action="store_true", help="with --fix: delete (to the recycle bin) instead of renaming")
+    p.add_argument("--delete-junk", action="store_true",
+                   help="with --fix: delete the junk files instead of renaming. They go to the recycle bin, or are gone for good where there is none")
     p.add_argument("--quarantine", action="store_true", help="with --fix: move empty files and damaged zips to the quarantine folder instead of renaming")
     p.add_argument("--quarantine-folder", metavar="FOLDER", help="with --quarantine: one folder for everything (default: <drive>:/Temp/Quarantine on each drive)")
     p.add_argument("--dry-run", action="store_true", help="with --fix: show what would be done and do nothing")

@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButto
 
 from ..core.ops import ConflictRow, Resolution
 from ..core.sizefmt import human_size
+from ..core.trash import TITLE as TRASH_TITLE
 from .owned_dialog import OwnedDialog
 
 MAX_ROWS_SHOWN = 10                     # the table is this tall at most; more rows scroll
@@ -49,7 +50,8 @@ class ConflictDialog(OwnedDialog):
         self._combos: list = []
         layout = QVBoxLayout(self)
         head = QLabel(f"{len(rows)} item{'s' if len(rows) != 1 else ''} already exist"
-                      + (f" in {where}" if where else "") + ". Choose what to do with each one.")
+                      + (f" in {where}" if where else "") + ". Choose what to do with each one. A file you overwrite goes to the "
+                      f"{TRASH_TITLE}, or is deleted for good if its drive has none.")
         head.setWordWrap(True)
         layout.addWidget(head)
 

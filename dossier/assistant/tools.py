@@ -674,7 +674,7 @@ def _report_paths(ctx: Context, report: str, statuses) -> list:
       "report (compare_with_manifest or compare_folders with report=true) with the statuses you want. Nothing is copied until commit_plan "
       "and the owner's OK.",
       {"source_root": S("full path of the folder the paths are below"), "destination_root": S("full path of the folder to copy them below; it must exist"),
-       "paths": L("paths below source_root, with / (for example Vrakkart/NO/1910.doc)"),
+       "paths": L("paths below source_root, with / (for example Maps/1910/north.pdf)"),
        "from_report": S("full path of a report or manifest; its RelPath column is used instead of paths"),
        "statuses": L("with from_report: only rows with these statuses (for example only_a)"), **_CONFLICT, **_COMMON},
       ("source_root", "destination_root"), kind="plan")
@@ -743,8 +743,9 @@ def plan_rename_tool(ctx: Context, args: dict) -> dict:
     return _keep_plan(ctx, {"action": "rename", "path": path, "new_name": name, "reason": _reason(args)}, _preview(plan))
 
 
-@tool("plan_sync", "Prepare making one folder like another: update_right, update_left, both, mirror_right or mirror_left (the mirror modes also delete, "
-      "to the recycle bin). Nothing changes until commit_plan and the owner's OK.",
+@tool("plan_sync", "Prepare making one folder like another: update_right, update_left, both, mirror_right or mirror_left (every mode can "
+      "replace files; the mirror modes also replace newer ones and delete what is only on the other side). "
+      "Nothing changes until commit_plan and the owner's OK.",
       {"left": S("full path"), "right": S("full path"), "mode": S("the direction", enum=[k for k, _t in sync_core.MODES]),
        "by": S("size_time (default), size or content", enum=[k for k, _t in cmp.BY]), **_COMMON}, ("left", "right", "mode"), kind="plan")
 def plan_sync_tool(ctx: Context, args: dict) -> dict:
