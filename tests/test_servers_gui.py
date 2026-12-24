@@ -69,7 +69,7 @@ def save(win, **kw):
     return c
 
 
-def wait(win, until, timeout=10.0):
+def wait(win, until, timeout=30.0):       # each login starts programs, which takes seconds on a slow computer
     import time
     from PyQt6.QtWidgets import QApplication
     end = time.time() + timeout
