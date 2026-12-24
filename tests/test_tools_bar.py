@@ -373,6 +373,8 @@ def test_add_program_really_scans_the_start_menu_on_its_thread_with_the_real_can
     win, *_ = world
     start_tree(tmp_path)
     monkeypatch.setattr(SM, "roots", lambda environ=None: [str(tmp_path / "start")])
+    if os.name != "nt":                                                      # the Mac and Linux list this computer's own programs
+        monkeypatch.setattr(SM, "program_tree", lambda cancel=None: SM.scan(SM.roots(), cancel))
     got = []
     monkeypatch.setattr(type(win), "_ask_start_menu", lambda self, dlg: (got.append(dlg.tree.topLevelItemCount()), False)[1])
     win.add_program()

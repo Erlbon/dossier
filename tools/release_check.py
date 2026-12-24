@@ -87,7 +87,10 @@ def write_sums(dist: str, names=("dossier-setup.exe", "dossier.exe")) -> str:
         if not os.path.isfile(path):
             return f"{path} is missing"
         with open(path, "rb") as f:
-            lines.append(f"{hashlib.file_digest(f, 'sha256').hexdigest()}  {name}\n")
+            digest = hashlib.sha256()                      # not hashlib.file_digest: Python 3.10 has none
+            while chunk := f.read(1 << 20):
+                digest.update(chunk)
+        lines.append(f"{digest.hexdigest()}  {name}\n")
     with open(os.path.join(dist, "SHA256SUMS"), "w", encoding="ascii", newline="\n") as f:
         f.writelines(lines)
     return ""

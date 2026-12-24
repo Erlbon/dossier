@@ -138,7 +138,8 @@ class GoingPlacesMixin:
         if " " in text:
             text = f'"{text}"'
         before = self.cmdline.text()[:self.cmdline.cursorPosition()]
-        self._type_to_command(("" if not before or before.endswith(" ") else " ") + text + " ")
+        self.cmdline.setFocus()                    # not _type_to_command: where typing jumps to a name, that would search for it
+        self.cmdline.insert(("" if not before or before.endswith(" ") else " ") + text + " ")
 
     def put_path_in_command_line(self) -> None:
         self.put_in_command_line(full_path=True)

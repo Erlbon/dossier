@@ -469,9 +469,10 @@ def test_the_gear_has_open_with_and_e_opens_the_picture_in_the_program_set(viewe
     sub = next(a.menu() for a in menu.actions() if a.text() == "Open With")
     next(a for a in sub.actions() if a.text() == "Paint").trigger()
     assert opened == [paths[0]] and window.isVisible()
-    settings.setValue(picture_tools.EDITOR_KEY, r"C:\Programs\Paint.exe")
+    paint = os.path.join(str(tmp_path), "Paint.exe")             # a path in this system's own form
+    settings.setValue(picture_tools.EDITOR_KEY, paint)
     QTest.keyClick(window.view, Qt.Key.Key_E)
-    assert started == [(r"C:\Programs\Paint.exe", paths[0])] and window.isVisible()
+    assert started == [(paint, paths[0])] and window.isVisible()
     menu = QMenu()
     window.add_picture_menu(menu)
     assert any(a.text().startswith("Edit in Paint") for a in menu.actions())
@@ -498,10 +499,10 @@ def test_from_the_window_open_with_has_the_panels_programs_and_e_its_setting(wor
     sub = next(a.menu() for a in menu.actions() if a.text() == "Open With")
     next(a for a in sub.actions() if a.text() == "Paint").trigger()
     assert started == [(r"C:\paint.exe", [paths[1]])]
-    d.program_answer = r"C:\Tools\GIMP.exe"
+    gimp = d.program_answer = os.path.join(str(tmp), "GIMP.exe")
     assert win.act_picture_editor.text() == "Edit Pictures With..."
     win.act_picture_editor.trigger()
     assert win.act_picture_editor.text() == "Edit Pictures With GIMP (Change...)"
     viewer.edit_picture()
-    assert started[-1] == (r"C:\Tools\GIMP.exe", [paths[1]])
+    assert started[-1] == (gimp, [paths[1]])
     viewer.close()

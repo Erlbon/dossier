@@ -89,7 +89,7 @@ def test_no_key_is_bound_to_two_actions_and_none_is_ctrl_alt(world, system):
             seen[k] = act
             parts = k.split("+")
             assert not ({"Ctrl", "Alt"} <= set(parts)), f"{system}: {k} is a Ctrl+Alt key"
-    assert "Ctrl+Y" not in seen
+    assert seen.get("Ctrl+Y") in (None, win.act_quick_look)       # only Quick Look has it, on the Mac and Linux
 
 
 def test_a_second_key_does_the_command(world):
