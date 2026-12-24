@@ -89,7 +89,14 @@ def test_follow_roda_wears_rodas_theme_and_changes_with_it(app, tmp_path, monkey
         assert wait_for(app, lambda: theme.current_name() == "metal-dark"), theme.current_name()
         tmp = folder / "settings.json.tmp"                                # a file replaced, not written in place
         write_settings(tmp, "Light")
-        os.replace(tmp, f)
+        for left in range(20, -1, -1):                                    # Windows refuses while another program (a virus scanner) reads it
+            try:
+                os.replace(tmp, f)
+                break
+            except PermissionError:
+                if not left:
+                    raise
+                time.sleep(0.1)
         assert wait_for(app, lambda: theme.current_name() == "light"), theme.current_name()
         write_settings(f, "Light", TaskbarMode=2)                         # another setting changed: no redraw
         wait_for(app, lambda: False, timeout=theme.RODA_SETTLE_MS / 1000 + 0.4)

@@ -7,6 +7,8 @@ Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check
 - **Pause:** an operation that you add while the queue is paused does nothing until you resume. Before, it began first and was paused a moment
   later, so a small file could already be copied, moved or deleted.
 - **Pause** also stops before each step, whatever the step does. Before, some steps did not look at it.
+- **A server that refuses the login** always leads to the question for a password. Before, Dossier sometimes said "no answer from the server"
+  and did not ask.
 
 ## 2026-12-24#02 -- Release 0.18
 
