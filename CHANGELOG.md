@@ -2,6 +2,12 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-24#02 -- Release 0.18
+
+- The release text is in `docs/releases/v0.18.md`. Apart from the fix below, the program works as in build 2026-12-24#01.
+- **Ctrl+J and Ctrl+Shift+J** put the name or path in the command line also when typing in a panel jumps to a name, which is the default
+  on the Mac and Linux. Before, Dossier searched the panel for that name.
+
 ## 2026-12-24#01 -- Clearer words about deleted and replaced files
 
 - **`check --fix --delete-junk`** no longer deletes for good where there is no recycle bin. It stops and changes nothing, unless you add
