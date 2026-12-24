@@ -60,6 +60,7 @@ def world(app, tmp_path):
     rec = Recorder()
     win = MainWindow(settings_path=str(tmp_path / "s.ini"), start=(str(left), str(right)), dialogs=dialogs,
                      terminal_launcher=rec, which=with_a_terminal_program)
+    win.typing_platform = (False, False)      # letters go to the command line, as on Windows; tests/test_typing_mode.py has the jump
     win.show()
     win.activateWindow()
     activate_window(win)

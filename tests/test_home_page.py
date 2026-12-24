@@ -216,7 +216,9 @@ def _says(win, monkeypatch, address):
 
 
 def test_f7_on_the_page_adds_a_network_location_and_the_entry_does_the_same(world, monkeypatch):
+    from dossier.gui import mounting
     win, dialogs, drive, folder, tmp = world
+    monkeypatch.setattr(mounting, "IS_WINDOWS", True)           # only there is an address saved; the Mac and Linux always mount it
     p = win.left
     p.set_folder(HOME_URL)
     _says(win, monkeypatch, "\\\\nas\\media")

@@ -101,7 +101,8 @@ def test_the_window_shows_a_general_and_a_metadata_tab_for_a_comic(world, monkey
     win.show_properties()
     pump(win, lambda: shown)
     dlg = shown[0]
-    assert [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())] == ["General", "ComicInfo", "Tags"]
+    assert [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())] == ["General", "ComicInfo", "Tags"] + (
+        [] if os.name == "nt" else ["Permissions"])
     assert dlg.edit_rows["Series"][0].text() == "Blueberry" and dlg.edit_rows["Writer"][0].text() == "Charlier"      # the tab is a form now
     assert "Series: Blueberry" in dlg.text() and "Writer: Charlier" in dlg.text()
     assert dlg.metadata_changes() == {}                                        # nothing is written until something is changed and saved

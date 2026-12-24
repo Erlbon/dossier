@@ -176,6 +176,7 @@ def test_fit_narrows_over_wide_columns_before_name(world):
     panel = win.left
     h = panel.table.horizontalHeader()
     name, size, mod, created = (columns.index_of(k) for k in ("name", "size", "modified", "created"))
+    panel._name_want_user = h.sectionSize(name)          # Name wants what it has, whatever width this system's font leaves it
     panel._fitting = True                                # as a restored header would: not the owner's drag
     h.resizeSection(mod, 450)
     h.resizeSection(size, 200)
@@ -190,15 +191,17 @@ def test_fit_narrows_over_wide_columns_before_name(world):
 
 def test_dragging_name_s_edge_with_fit_on_trades_room_with_the_columns_to_its_right(world):
     win, *_ = world
-    win.resize(900, 600)
+    win.resize(1100, 600)                                # room for Name to give, also with a wider font
     pump(win, lambda: _fits(win.left))
     panel = win.left
     h = panel.table.horizontalHeader()
     name, typ = columns.index_of("name"), columns.index_of("type")
     type_before, name_before = h.sectionSize(typ), h.sectionSize(name)
-    h.resizeSection(name, name_before - 40)              # narrower: the neighbour takes the room
-    assert h.sectionSize(typ) == type_before + 40 and h.length() == panel.table.viewport().width()
-    h.resizeSection(name, h.sectionSize(name) + 30)      # wider: the neighbour gives it back
+    step = min(40, panel._max_width(typ) - type_before)  # Type takes no more than its cap, which follows the font
+    assert step > 10
+    h.resizeSection(name, name_before - step)            # narrower: the neighbour takes the room
+    assert h.sectionSize(typ) == type_before + step and h.length() == panel.table.viewport().width()
+    h.resizeSection(name, h.sectionSize(name) + step - 10)   # wider: the neighbour gives it back
     assert h.sectionSize(typ) == type_before + 10
     h.resizeSection(name, 5000)                          # far wider: the others stop at their floors, Name stops there too
     pump(win, lambda: _fits(panel))
@@ -209,7 +212,7 @@ def test_dragging_name_s_edge_with_fit_on_trades_room_with_the_columns_to_its_ri
 def test_narrowing_name_next_to_a_type_at_its_cap_gives_the_room_to_the_next_column(world):
     """Review, 2026-11-23: Type at its cap took the room, snapped back, and the fit gave it to Name again."""
     win, *_ = world
-    win.resize(900, 600)
+    win.resize(1100, 600)                                # room for Name to give, also with a wider font
     pump(win, lambda: _fits(win.left))
     panel = win.left
     h = panel.table.horizontalHeader()
@@ -226,7 +229,7 @@ def test_narrowing_name_next_to_a_type_at_its_cap_gives_the_room_to_the_next_col
 def test_name_s_edge_still_trades_room_when_name_is_the_last_column(world):
     """Review point 3, the owner's A (2026-11-23): with nothing to its right, the column to Name's left trades instead."""
     win, *_ = world
-    win.resize(900, 600)
+    win.resize(1100, 600)                                # room for Name to give, also with a wider font
     pump(win, lambda: _fits(win.left))
     panel = win.left
     h = panel.table.horizontalHeader()
