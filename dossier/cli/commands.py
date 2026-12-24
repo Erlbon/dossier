@@ -146,7 +146,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--list", action="store_true", help="list the checkers and do nothing")
     p.add_argument("--fix", action="store_true", help="apply the obvious fixes (renames, or with --delete-junk the junk to the recycle bin)")
     p.add_argument("--delete-junk", action="store_true",
-                   help="with --fix: delete the junk files instead of renaming. They go to the recycle bin, or are gone for good where there is none")
+                   help="with --fix: delete the junk files instead of renaming. They go to the recycle bin; where there is none, "
+                        "nothing is deleted without --permanent")
+    p.add_argument("--permanent", action="store_true", help="with --delete-junk: also delete where there is no recycle bin (gone for good)")
     p.add_argument("--quarantine", action="store_true", help="with --fix: move empty files and damaged zips to the quarantine folder instead of renaming")
     p.add_argument("--quarantine-folder", metavar="FOLDER", help="with --quarantine: one folder for everything (default: <drive>:/Temp/Quarantine on each drive)")
     p.add_argument("--dry-run", action="store_true", help="with --fix: show what would be done and do nothing")
@@ -371,6 +373,13 @@ def _run_plan(plan, args, out, fs, verb: str) -> tuple:
             {"done": len(result.done), "failed": len(result.failed), "damaged": len(result.damaged), "skipped": list(plan.skipped)})
 
 
+def _leave_conflicts(plan, out, fs):
+    """The plan without the steps whose name is taken: each is named in a warning and left alone."""
+    for i in plan.conflicts:
+        out.warn(f"left alone: {plan.ops[i].dst} ({plan.ops[i].conflict})")
+    return plan.resolve(Resolution.SKIP, fs) if plan.conflicts else plan
+
+
 def cmd_transfer(args, out, fs) -> int:
     *sources_text, dest_text = args.paths
     if not sources_text:
@@ -387,10 +396,7 @@ def cmd_transfer(args, out, fs) -> int:
     plan = (plan_copy if args.command == "copy" else plan_move)(fs, sources, dest)
     if plan.conflicts:
         plan = plan.resolve(POLICIES[args.on_conflict], fs)
-    if plan.conflicts:                                       # what a policy cannot settle (a folder where a file is): left alone
-        for i in plan.conflicts:
-            out.warn(f"left alone: {plan.ops[i].dst} ({plan.ops[i].conflict})")
-        plan = plan.resolve(Resolution.SKIP, fs)
+    plan = _leave_conflicts(plan, out, fs)                   # what a policy cannot settle (a folder where a file is)
     code, info = _run_plan(plan, args, out, fs, "copied" if args.command == "copy" else "moved")
     out.finish({"command": args.command, **info})
     return code
@@ -517,6 +523,8 @@ def cmd_check(args, out, fs) -> int:
         if plan is None:
             out.line("nothing to fix")
         else:
+            plan = _leave_conflicts(plan, out, fs)
+            _need_permanent([plan], args)
             sub = argparse.Namespace(command="check", dry_run=args.dry_run, verify=False)
             step_code, info = _run_plan(plan, sub, out, fs, plan.title.lower())
             code = max(code if args.dry_run else EXIT_OK, step_code)
