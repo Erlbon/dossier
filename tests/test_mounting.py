@@ -108,8 +108,10 @@ def test_ticking_mount_runs_the_system_command_and_saves_nothing(world, monkeypa
 
 
 def test_nfs_is_always_mounted_and_the_dialog_says_so(world, monkeypatch):
+    from dossier.gui import mounting as gui
     from dossier.gui.mounting import MountDialog
     win, d, *_ = world
+    monkeypatch.setattr(gui, "IS_WINDOWS", True)               # the drive letter is there only on Windows
     dlg = MountDialog(win, ["Y:"], True)
     dlg.protocol.setCurrentIndex(dlg.protocol.findData(NFS))
     assert dlg.mount.isChecked() and not dlg.mount.isEnabled() and dlg.letter.isEnabled() and dlg.ok.text() == "Mount"
@@ -142,8 +144,28 @@ def test_a_bad_address_is_explained_and_nothing_runs(world):
     assert d.infos and "not a share address" in d.infos[-1][1]
 
 
-def test_nfs_without_the_client_explains_how_to_switch_it_on_and_runs_nothing(world, monkeypatch):
+def test_off_windows_the_dialog_always_mounts_and_shows_no_drive_letter(world, monkeypatch):
+    from dossier.gui import mounting as gui
+    win, *_ = world
+    monkeypatch.setattr(gui, "IS_WINDOWS", False)
+    dlg = gui.MountDialog(win, [], True)
+    assert dlg.mount.isHidden() and dlg.letter.isHidden() and dlg.ok.text() == "Mount" and dlg.values()[3] is True
+
+
+def test_nfs_without_the_client_off_windows_says_what_is_missing_and_runs_nothing(world, monkeypatch):
+    from dossier.gui import mounting as gui
     win, d, *_ = world
+    monkeypatch.setattr(gui, "IS_WINDOWS", False)
+    monkeypatch.setattr(mounting, "nfs_client_installed", lambda: False)
+    win.mount_runner = lambda *a, **k: pytest.fail("must not run")
+    win.mount_share_with(NFS, "nas:/export", "")
+    assert "gio was not found" in d.infos[-1][1]
+
+
+def test_nfs_without_the_client_explains_how_to_switch_it_on_and_runs_nothing(world, monkeypatch):
+    from dossier.gui import mounting as gui
+    win, d, *_ = world
+    monkeypatch.setattr(gui, "IS_WINDOWS", True)
     monkeypatch.setattr(mounting, "nfs_client_installed", lambda: False)
     win.mount_runner = lambda *a, **k: pytest.fail("must not run")
     win.mount_share_with(NFS, "nas:/export", "")

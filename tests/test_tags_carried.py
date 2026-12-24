@@ -82,6 +82,7 @@ def test_when_the_destination_cannot_hold_tags_the_copy_succeeds_and_says_so(fol
         return real(path, t, backend)
 
     monkeypatch.setattr(filetags, "write_tags", refuse)
+    monkeypatch.setattr(filetags, "copy_attributes", lambda *a: False)       # the Mac and Linux try this first
     result = run(plan_copy(fs, [str(src / "t.txt")], str(dst)))
     assert not result.failed and (dst / "t.txt").read_text() == "t"
     assert result.tags_lost == [str(dst / "t.txt")]

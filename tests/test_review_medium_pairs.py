@@ -53,6 +53,7 @@ def test_open_with_offers_the_tools_bars_programs_and_runs_them_on_the_clicked_i
     (left / "a.txt").write_text("a")
     (left / "b.txt").write_text("b")
     listed(win, win.left, 3)
+    win.system_programs = None                  # the Mac and Linux put this computer's own programs first
     win.set_tools([tools.Tool("Notepad++", r"C:\npp.exe", "{files}"),
                    tools.Folder("Images", [tools.Tool("GIMP", r"C:\gimp.exe", "{file}")])])
     started = []
@@ -72,6 +73,7 @@ def test_no_open_with_when_there_is_nothing_to_offer(world, monkeypatch):
     (left / "a.txt").write_text("a")
     listed(win, win.left, 2)
     win.set_tools([])
+    win.system_programs = None                  # the Mac and Linux always offer Other Program...
     monkeypatch.setattr(context_menu, "open_with_command", lambda path: None)
     menu = win.build_context_menu(win.left, win.left.model.row_of("a.txt"))
     assert "Open With" not in [a.text() for a in menu.actions()]

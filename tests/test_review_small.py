@@ -118,8 +118,10 @@ def test_the_count_settles_at_every_width(world):
 
 
 # 17 ----------------------------------------------------------------------------------------------------------------------------
-def test_ctrl_j_puts_the_name_and_ctrl_shift_j_the_path_into_the_command_line(world):
+@pytest.mark.parametrize("mode", ["command", "jump"])       # jump is the default on the Mac and Linux
+def test_ctrl_j_puts_the_name_and_ctrl_shift_j_the_path_into_the_command_line(world, mode):
     win, _d, left, *_ = world
+    win.set_typing_mode(mode)
     (left / "my file.txt").write_text("a")
     listed(win, win.left, 2)
     cursor_on(win.left, "my file.txt")
