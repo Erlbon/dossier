@@ -378,3 +378,32 @@ def test_a_checksum_of_nothing_is_not_a_success(tmp_path, capsys):
     (tmp_path / "empty.txt").write_text("# only a comment\n")
     assert run(capsys, "checksum", "--check", str(tmp_path / "empty.txt"))[0] != 0
     assert run(capsys, "checksum", str(tmp_path))[0] != 0
+
+
+def test_check_deletes_junk_for_good_only_when_told_to(tmp_path, capsys, bin_dir, monkeypatch):
+    from dossier.core import ops
+    monkeypatch.setattr(ops, "_no_bin", lambda path: True)
+    junk = tmp_path / "data" / "Thumbs.db"
+    put(junk, b"j")
+    code, _out, err = run(capsys, "check", str(junk.parent), "--fix", "--delete-junk")
+    assert code == 2 and "--permanent" in err and junk.exists()
+    code, _out, _err = run(capsys, "check", str(junk.parent), "--fix", "--delete-junk", "--permanent")
+    assert code == 0 and not junk.exists() and not os.listdir(bin_dir)
+
+
+def test_check_leaves_a_file_alone_when_its_new_name_is_taken(tmp_path, capsys, monkeypatch):
+    from dataclasses import replace
+    from dossier.core import health
+    data = tmp_path / "data"
+    put(data / "a.JPG", b"\xff\xd8\xff\xe0one")
+    put(data / "b.JPG", b"\xff\xd8\xff\xe0two")
+    real = health.fix_plan
+
+    def clash(fs, findings, quarantine=None):                                  # a taken name, also where upper and lower case are the same
+        put(data / "other.jpg", b"other")
+        taken = health.Fix("rename", "x", "other.jpg")
+        return real(fs, [replace(f, fix=taken) if f.path.endswith("a.JPG") else f for f in findings], quarantine)
+    monkeypatch.setattr(health, "fix_plan", clash)
+    code, _out, err = run(capsys, "check", str(data), "--fix")
+    assert code == 0 and "left alone" in err
+    assert (data / "other.jpg").read_bytes() == b"other" and {"a.JPG", "b.jpg"} <= set(os.listdir(data))

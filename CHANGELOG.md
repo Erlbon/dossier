@@ -2,7 +2,22 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
-## 2026-12-23#03 -- The rest of the review of 2026-12-22 (findings 17-34)
+## 2026-12-24#01 -- Clearer words about deleted and replaced files
+
+- **`check --fix --delete-junk`** no longer deletes for good where there is no recycle bin. It stops and changes nothing, unless you add
+  the new option `--permanent`, as with `dups --delete`.
+- **`check --fix`** stopped with an error when a new name was taken. Now it leaves that file alone, says so, and fixes the rest.
+- **Tags:** Dossier looks at the drive of each file to see where the old version goes. Before, Save Metadata looked only at the first
+  file, and `tag` always used the recycle bin, also where there is none. `tag` now says when an old version is deleted for good.
+- **Command line help** says what `--permanent`, `--on-conflict`, `--sync`, `--delete-junk` and `tag` do to files, also on drives
+  without a recycle bin. The old text said that everything goes to the recycle bin.
+- **The questions** for names that are taken, for Synchronize and for Save Metadata say where the old file goes.
+- **Assistant Access:** the tooltip says that the assistant can move files and send them to the recycle bin without asking, and that
+  Ctrl+Z does not undo it.
+- **The README is short and for users.** New pages: `docs/files-and-undo.md`, `docs/features.md` and `docs/DEVELOPING.md`. The pages for
+  the command line and the assistant are rewritten, with warnings before each step that can lose files.
+
+## 2026-12-23#03 -- The rest of the review of 2026-12-22
 
 - **Going on after a restart (Remember Unfinished Operations):** a folder that was on its way to another drive now loses its originals once
   every copy is proved the same by content; it used to stay behind. A copy someone edited since is asked about, never written over. A copy
@@ -33,7 +48,7 @@ Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check
 - The cloud fixes of build 2026-12-23#01 were tried with a real rclone 1.76.1 on local folders and a local web server: a file of unknown
   size, closing, a failed and a cancelled start. Still not tried: a real cloud account, and a transfer of more than 10 minutes.
 
-## 2026-12-23#01 -- Sixteen fixes against losing files (the review of 2026-12-22, findings 1-16)
+## 2026-12-23#01 -- Sixteen fixes against losing files
 
 - **Synchronize:** an item whose other side is a link or could not be read is "Not compared" and left alone. A mirror used to delete
   everything opposite a folder that could not be opened. The same holds for `dossier compare --sync` and the assistant.
@@ -57,7 +72,7 @@ Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check
 - **Helper programs** (git, 7-Zip, gdu, tailscale, ssh, rclone, the terminals) are never taken from the current folder.
 - Not tried on a real server, cloud service, network drive, USB stick or recycle bin.
 
-## 2026-12-22#01 -- Cloud services through rclone (cards 130-135)
+## 2026-12-22#01 -- Cloud services through rclone
 
 - **New type "Cloud service through rclone"** in Add a Server: OneDrive, Dropbox, S3, Backblaze B2 and about 60 more, as folders
   (`rclone://...`). Browse, copy both ways, move, rename and delete use the same copy engine as the other servers. The service and
@@ -78,7 +93,7 @@ Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check
 - The release name is 0.17 (the owner, 2026-12-17); its notes are `docs/releases/v0.17.md`. It holds the Roda look of build
   2026-12-17#01. No Mac or Linux build by hand.
 
-## 2026-12-17#01 -- The Roda look (questions 124-129)
+## 2026-12-17#01 -- The Roda look
 
 - **Roda's two fonts** ship inside Dossier (`gui/fonts`, SIL Open Font License, listed in CREDITS.md): Jost is the program's font and
   Atkinson Hyperlegible Next sets the status line, the sidebar headings and tooltips. A font chosen in Settings still wins.
@@ -90,7 +105,7 @@ Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check
 - **The sidebar shows every section of the Home page,** in its order: drives with their names and free space, Places (your folders
   and the Trash), Pinned, Network, Servers, Tailnet. A Tailnet device opens as it does on the Home page.
 - Tried in an offscreen render and the tests of the sidebar, theme, look and Space map; not looked at on a real screen, not at
-  175 percent scale, and the installer was not rebuilt. Windows keeps its own title bar (128A).
+  175 percent scale, and the installer was not rebuilt. Windows keeps its own title bar.
 
 ## 2026-12-16#04 -- Release 0.16
 
@@ -103,12 +118,12 @@ Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check
   beside them. Roda's Spokes page downloads only a file its release lists there, so until a release has it Roda cannot add Dossier.
   Nothing else changes for a release.
 
-## 2026-12-16#02 -- This PC and the Trash on the command line (question 123A)
+## 2026-12-16#02 -- This PC and the Trash on the command line
 
 - `dossier --explorer home://` opens the Home page and `dossier --explorer trash://` the Trash, as Roda asks for This PC and the
   Recycle Bin. Before, the command line ignored both and the window opened where it was left.
 
-## 2026-12-16#01 -- Explorer mode (questions 117-123)
+## 2026-12-16#01 -- Explorer mode
 
 One window, a second way to look: one panel with a folder tree beside it, for people who expect an Explorer, and for Roda's
 folders (the owner, 2026-12-13 and 2026-12-16).
@@ -120,7 +135,7 @@ folders (the owner, 2026-12-13 and 2026-12-16).
 - F5 and F6 (and Ctrl+F5/F6) ask "Copy to where?" / "Move to where?": nothing goes into a panel you cannot see. Ctrl+C, Ctrl+X
   and Ctrl+V work as before.
 - View's Full Screen moved into a "Window" submenu with the two modes (View keeps to 16 entries).
-- Not in this build: a preview pane (118A), Roda's side (121B, 122A).
+- Not in this build: a preview pane, Roda's side.
 
 ## 2026-12-10#02 -- The Space map lists the biggest files inside its big boxes
 
@@ -131,10 +146,10 @@ for that. Do NOT mix the other pane into this."
   blocks back. Only boxes with room for a list offer it.
 - The Biggest Files button and the block menu's Show in the Other Panel are gone: the map never touches the other panel.
 
-## 2026-12-10#01 -- The Space map (questions 110-113)
+## 2026-12-10#01 -- The Space map
 
 A map of what fills a folder or a drive, as blocks as big as what they hold, in a tab of the panel (the owner, 2026-12-10:
-111A asked for a window of its own, then "I wanted to open in one of the panes, like a tab", and "B, tab only shows the
+the first choice asked for a window of its own, then "I wanted to open in one of the panes, like a tab", and "B, tab only shows the
 map").
 - Opened by a new button beside Flatten and Σ in the panel's address bar, by View > Space Map, and by Space Map on the
   right-click of a folder, a drive on the Home page, or a list's empty space. The tab is called "Map: <folder>".
@@ -149,12 +164,12 @@ map").
   result list: the files can be viewed, marked, copied or deleted there.
 - A block's right-click: Go Into, Show in the Other Panel.
 - While the map shows, the panel has no cursor item and nothing to act on, so no file command can reach the hidden list.
-- gdu reads the disk on a thread of its own (112B: gdu only). Without gdu, Windows offers to download the pinned
+- gdu reads the disk on a thread of its own (gdu only). Without gdu, Windows offers to download the pinned
   Erlbon/gdu build (release ianitor-2026-12-09) into the `tools` folder of Dossier's settings; it is kept only when its
   sha256 matches. On Linux and the Mac Dossier says how to install gdu with the package manager. Stock gdu is read too,
   more slowly.
 - Without administrator rights gdu walks the folders; the line under the map says how it was read, how long it took and
-  when. Read Faster (asks for administrator) reads the drive again from its NTFS file table, several times faster (113C).
+  when. Read Faster (asks for administrator) reads the drive again from its NTFS file table, several times faster.
   Read Again reads it once more; it becomes Stop while gdu works. Closing the tab or Dossier ends a gdu still at work.
 - A map tab comes back after a restart as its folder, so no gdu runs at start-up.
 
@@ -175,15 +190,15 @@ same names, Roda's Glass to Dark (the frosted background stays Dossier's own swi
 Follow Roda behaves as Follow System. The entry is greyed out, with a tooltip saying why, where Roda has never run.
 The notepad and the picture viewer follow it too (`dossier view --scheme roda`).
 
-## 2026-12-07#01 -- Metal Light and Metal Dark, the themes from Roda (questions 106-109)
+## 2026-12-07#01 -- Metal Light and Metal Dark, the themes from Roda
 
-Two new colour themes, made from Roda's themes of the same names (the owner's 106A): Metal Light (brushed aluminium,
+Two new colour themes, made from Roda's themes of the same names (the owner's choice): Metal Light (brushed aluminium,
 dark text, blued-steel highlight #3C5F86) and Metal Dark (graphite, light text, light steel #8FB4DE).
 - Settings > Appearance > Colour Scheme lists Follow System, Light, Dark, Metal Light and Metal Dark. Two submenus,
   "When the System Is Light" and "When the System Is Dark", choose which theme Follow System uses in each mode, as in
-  Roda (107B). Unset, they are Light and Dark, so nothing changes for anyone who does not choose.
-- In the Metal themes the current tab and its address field are steel, and the other tabs are raised grey metal (108A).
-- The Metal themes are shaded, not flat (109A): the menu bar, the tools bar, the tab row, the column headers, the
+  Roda. Unset, they are Light and Dark, so nothing changes for anyone who does not choose.
+- In the Metal themes the current tab and its address field are steel, and the other tabs are raised grey metal.
+- The Metal themes are shaded, not flat: the menu bar, the tools bar, the tab row, the column headers, the
   buttons, the command row, the function keys and the status line run from light to dark as Roda's bars do. The file
   lists stay flat. With the frosted background on, the bars go see-through as before.
 - Every text colour in the new themes passes the same contrast test as Light and Dark, on each shade of every bar.
@@ -208,28 +223,28 @@ Two fixes found on the Ianitor rescue stick (merged from the `ianitor-dossier-wi
   Windows, Linux or macOS. The program icon's smaller sizes are now 32-bit bitmaps (the 256 px one stays a PNG): WinPE's
   shells draw no PNG icon images. (Checked in on 2026-11-30 without a build number of its own; this build carries it.)
 
-## 2026-12-03#01 -- Dossier registers its own file types (questions 98-105)
+## 2026-12-03#01 -- Dossier registers its own file types
 
-The owner's decisions 98A-105A (2026-12-03). In Ianitor's rescue PE a .txt opened in Microsoft Notepad, and the build had to write
+The owner's decisions of 2026-12-03. In Ianitor's rescue PE a .txt opened in Microsoft Notepad, and the build had to write
 the registry keys by hand. Dossier now writes them itself:
-- `dossier view` takes any file (98A): a picture opens the glass viewer, as before; a document, a spreadsheet, a PDF or any other
+- `dossier view` takes any file: a picture opens the glass viewer, as before; a document, a spreadsheet, a PDF or any other
   file opens the F3 viewer window on its own (F4 there starts the notepad on its own). `dossier open` sends documents, spreadsheets
   and PDFs there too, instead of to the file manager.
-- Three new groups in Open with (99A), each a switch in Settings > Opening Files and an installer tick (off by default):
+- Three new groups in Open with, each a switch in Settings > Opening Files and an installer tick (off by default):
   documents (`Dossier.Document`: docx, doc, odt, rtf, epub), spreadsheets (`Dossier.Sheet`: xlsx, xls, ods, csv, tsv, sqlite,
-  sqlite3) and PDF (`Dossier.PDF`). The notepad group gains .ps1 and .inf (100A).
-- `dossier register [group...]` and `dossier unregister` (102A): per user by default, `--machine` for every user, `--default` to
-  make Dossier what a double-click opens where nobody chose (104A: each type's own default, the old one kept as
+  sqlite3) and PDF (`Dossier.PDF`). The notepad group gains .ps1 and .inf.
+- `dossier register [group...]` and `dossier unregister`: per user by default, `--machine` for every user, `--default` to
+  make Dossier what a double-click opens where nobody chose (each type's own default, the old one kept as
   `Dossier.Previous` and put back by `unregister`; a user's own `UserChoice` is never written and wins, and the command names those
-  types). A .csv defaults to the notepad (101A). `--reg-file FILE --root KEY` writes a .reg file for a build to import into an
+  types). A .csv defaults to the notepad. `--reg-file FILE --root KEY` writes a .reg file for a build to import into an
   image's loaded SOFTWARE hive; `--exe` names where dossier.exe will sit.
-- Not built, as decided: no registration of its own when Dossier starts in Windows PE (103A), and no "make it the default" switch
-  in Settings or the installer (105A).
+- Not built, as decided: no registration of its own when Dossier starts in Windows PE, and no "make it the default" switch
+  in Settings or the installer.
 - Turning one group off no longer drops a type another group still offers (.csv) from the program's supported types.
 
 ## 2026-12-02#01 -- Rescue copy: a bad sector no longer loses the whole file
 
-The owner's Ianitor decisions 350A, 351A and 352B (2026-12-02). Until now one unreadable sector anywhere in a file made the copy
+The owner's decisions of 2026-12-02. Until now one unreadable sector anywhere in a file made the copy
 of that whole file fail. A copy can now go on as a rescue copy, in the manner of ddrescue (`core/rescue.py`):
 - A block of 1 MiB that the disk cannot read is read again in pieces of 64 KiB, and a failing piece in pieces of 4 KiB. A 4 KiB
   piece that still fails is written as zeros and its place is kept. After a 64 KiB piece where nothing could be read, the rest
@@ -240,11 +255,11 @@ of that whole file fail. A copy can now go on as a rescue copy, in the manner of
   with the failing place dropped from the cache before it is tried again), so a second try really asks the disk.
 - No system copy, no resume and no Verify for a file in rescue mode. Only local sources; a move to another drive is never
   rescued, and a folder moved to another drive keeps its originals when one of its copies has damage.
-- The file keeps its own name (351A). The report says "copied with damage" and where: "4.0 KB of 4.1 GB could not be read
+- The file keeps its own name. The report says "copied with damage" and where: "4.0 KB of 4.1 GB could not be read
   and was written as zeros, at offsets ...". The window shows a "Copied with damage" box, writes the list to the error log, the
   status line says "Done; 2 copied with damage", the Export Log always offers itself after such a job and lists every place,
   the planned list's last result says "1 copied with damage", and `dossier copy` prints it and exits with the "partly done" code.
-- Switched on by itself (352B): a normal copy that meets a bad sector (Windows errors 23, 27, 30, 1117; EIO) asks once per job
+- Switched on by itself: a normal copy that meets a bad sector (Windows errors 23, 27, 30, 1117; EIO) asks once per job
   "This disk has unreadable areas. Go on as a rescue copy?". Yes copies that file again as a rescue copy, and the rest of the job
   too; No keeps the old behaviour without asking again. The question is asked when Settings > Ask When a File Cannot Be
   Copied is on. When it is off (the default: nobody may be there to answer) the job goes on as a rescue copy by itself
@@ -282,36 +297,36 @@ The owner's option A (2026-11-23), for both windows:
 - The owner's option B (2026-11-23): a colleague downloads the Mac build from the GitHub release page. The Build workflow
   now also runs when a release is published (redactor_common's release tool creates it as a pre-release from the owner's PC)
   and adds `dossier-mac-arm64-<build>.zip` and `dossier-linux-x86_64-<build>.tar.gz` to that release. Windows files and the
-  update manifest are unchanged; the Mac and Linux builds still do not update themselves (43A).
+  update manifest are unchanged; the Mac and Linux builds still do not update themselves.
 - By hand for a release already out: `gh workflow run build.yml -f tag=<tag>`. With no tag it builds main for the run page
   only, as before.
 
 ## 2026-11-23#04 -- Release 0.14
 
 - `RELEASE` is 0.14, with its notes in `docs/releases/v0.14.md` (everything since 0.13, builds 2026-11-21#04 to 2026-11-23#03:
-  the column widths, colour labels, "for example:" hints, the code-review fixes and the menu check's answers 98-105).
+  the column widths, colour labels, "for example:" hints, the code-review fixes and the menu check's answers).
 
 ## 2026-11-23#03 -- The menu check: clearer names, Enter not Return, one Bars submenu
 
-The owner's answers to the menu check of 2026-11-23 (cards 98-107):
-- 98 Yes: Settings > "Quarantine..." is now "Quarantine Settings...", apart from Tools > Quarantine.
-- 99 Yes: the menus say "Enter" where Qt said "Return" (Properties Alt+Enter, Folder Sizes Alt+Shift+Enter, Open Folder in
+The owner's answers to the menu check of 2026-11-23:
+- Settings > "Quarantine..." is now "Quarantine Settings...", apart from Tools > Quarantine.
+- The menus say "Enter" where Qt said "Return" (Properties Alt+Enter, Folder Sizes Alt+Shift+Enter, Open Folder in
   New Tab Ctrl+Enter), in the menu bar, the right-click hints and the command palette. The keys themselves are unchanged. The
   right-click keeps its shorter names ("Pin to the Home Page"), as the card said. The palette (redactor_common) also showed a
   key hint inside a name ("Parent Folder" and its Backspace, before this too); Dossier now tidies its list each time it
-  opens. The real fix is in redactor_common's `plain_label` (cut at the tab), at its next release with 101.
-- 100 Yes: "Colour Scheme", so the app spells Colour one way.
-- 102 Yes: short menu names, the detail in the tooltip: Settings > Opening Files ("Viewer for Pictures and Text, Windows for
+  opens. The real fix is in redactor_common's `plain_label` (cut at the tab), at its next release.
+- "Colour Scheme", so the app spells Colour one way.
+- Short menu names, the detail in the tooltip: Settings > Opening Files ("Viewer for Pictures and Text, Windows for
   the Rest", "Always in the Windows Program", "Everything in the Viewer") and Help > Error Log > "Record Errors". Help >
   Slowness Log > "Record Slow Moments" went the same way, as the like entry beside it (similar things behave alike).
-- 103 Yes: "Thumbnail Settings..." and "Copy and Move Settings..." in Settings, apart from View > Thumbnails and File > Copy...
-- 104 Yes: Compress, Extract Here, Pack to Zip... and Unpack... keep their names; a tooltip says which is one click and which
+- "Thumbnail Settings..." and "Copy and Move Settings..." in Settings, apart from View > Thumbnails and File > Copy...
+- Compress, Extract Here, Pack to Zip... and Unpack... keep their names; a tooltip says which is one click and which
   asks first, in Tools > Archives and on the right-click (a right-click entry now carries its menu-bar command's tooltip).
-- 105 Yes: View > "Bar Positions" is merged into View > "Bars": the switches first, then each bar's positions. View has a
+- View > "Bar Positions" is merged into View > "Bars": the switches first, then each bar's positions. View has a
   free place again (15 entries).
-- 101 Later: "Add/Remove Columns…" (one-character ellipsis) comes from redactor_common; three dots at its next release.
-- 106 Later: a hint in Network while sharing is switched off.
-- 107 No: Open With and Client for NFS stay as they are.
+- Later: "Add/Remove Columns…" (one-character ellipsis) comes from redactor_common; three dots at its next release.
+- Later: a hint in Network while sharing is switched off.
+- No change: Open With and Client for NFS stay as they are.
 - Tests: `test_no_menu_says_return_for_the_enter_key`, `test_bars_holds_the_switches_and_the_positions`,
   `test_the_archive_entries_say_how_they_differ_in_both_menus`; the menu lists in the older tests follow the new names.
   Checked at 175% in a real window.
@@ -320,7 +335,7 @@ The owner's answers to the menu check of 2026-11-23 (cards 98-107):
 
 - With Fit Columns to Panel on and Name moved to the end, its edge did not move at all: there was no column to its right
   to trade with. Now the columns to its left trade instead, the nearest first, each only up to its cap (a date passes the
-  room on). The owner's option A on review point 3, 2026-11-23.
+  room on). The owner's option A, 2026-11-23.
 - Test: `test_name_s_edge_still_trades_room_when_name_is_the_last_column` (fails on the old code).
 
 ## 2026-11-23#01 -- Two column-width fixes from a code review
@@ -438,46 +453,46 @@ The owner's answers to the menu check of 2026-11-23 (cards 98-107):
 ## 2026-11-20#06 -- Release 0.12
 
 - `RELEASE` is 0.12, with its notes in `docs/releases/v0.12.md` (everything since 0.11, builds 2026-11-19#28 to 2026-11-20#05:
-  the picture viewer's answers 82A-84A, 88A-95B and 97A, the glass bar's menus, the notepad's tabs).
+  the picture viewer's answers, the glass bar's menus, the notepad's tabs).
 
-## 2026-11-20#05 -- No scroll bars on the glass (question 97A)
+## 2026-11-20#05 -- No scroll bars on the glass
 
 - A zoomed picture in View as Glass and `dossier view` no longer shows scroll bars at the right and bottom edges: they broke the
   glass look. Dragging, the arrows and the wheel still move the picture. F3 keeps its scroll bars.
 
-## 2026-11-20#04 -- The picture viewer after the Picasa comparison: Delete, kept turns, facts, read-ahead, glide, moving GIFs, Open With (88A, 89A, 90A, 92A, 93A, 94A, 95B)
+## 2026-11-20#04 -- The picture viewer after the Picasa comparison: Delete, kept turns, facts, read-ahead, glide, moving GIFs, Open With
 
 In View as Glass, `dossier view` and pictures in F3 alike, except where it says otherwise. No slideshow and no rating anywhere.
-- **88A: Delete** sends the picture to the Recycle Bin (the Trash) with no question, says so in the caption ("IMG_4412.jpg is in
+- **Delete** sends the picture to the Recycle Bin (the Trash) with no question, says so in the caption ("IMG_4412.jpg is in
   the Recycle Bin") and shows the next one; the last one closes the viewer. On a drive with no bin (a network or removable drive)
   it asks first and says it is for good. Put Back in the Recycle Bin place brings it back; Dossier's undo does not cover it.
   A panel showing the folder is read again.
-- **89A: a turn of a JPEG is kept** in its EXIF Orientation at once (`core/exif.py` `write_orientation`). The picture data is never
+- **A turn of a JPEG is kept** in its EXIF Orientation at once (`core/exif.py` `write_orientation`). The picture data is never
   encoded again and the file keeps its modified date: an Orientation already there is changed in place; EXIF without one gets it
   added; a JPEG without EXIF gets a small EXIF block with only the Orientation, after its JFIF header. Other kinds turn for
   looking only, and the caption says so the first time. A mirrored photo stays mirrored. The panel's thumbnail is made again.
-- **90A: the facts card.** I or the bar's new ⓘ button shows a small glass card at the top right of the glass viewer: name,
+- **The facts card.** I or the bar's new ⓘ button shows a small glass card at the top right of the glass viewer: name,
   dimensions and size, date taken, camera and lens, exposure. It stays while stepping until I again, and is remembered
   (`viewer/facts`). F3 keeps its full I panel.
-- **92A: read ahead.** The next and the previous picture are read on a thread of their own while you look, and the last ones are
+- **Read ahead.** The next and the previous picture are read on a thread of their own while you look, and the last ones are
   kept in memory (at most 300 MB), so stepping is instant. Not while the slider is dragged.
-- **93A: zoom, fit and 1:1 glide** there in about a sixth of a second, toward the point under the mouse. A new picture is fitted
+- **Zoom, fit and 1:1 glide** there in about a sixth of a second, toward the point under the mouse. A new picture is fitted
   at once.
-- **94A: animated GIF and WebP play**, round and round (also a GIF that says to play once); Space pauses and plays, and steps on
+- **Animated GIF and WebP play**, round and round (also a GIF that says to play once); Space pauses and plays, and steps on
   only past a still picture. Zoom, fit and turning work on them. The right-click menu has Pause / Play.
-- **95B: Open With** in the gear menu (the glass bar has a gear now; F3's gear has it for pictures): the same programs as the
+- **Open With** in the gear menu (the glass bar has a gear now; F3's gear has it for pictures): the same programs as the
   panel's Open With for this kind of file, started on the picture; the viewer stays open. **E** opens the picture at once in the
   program set in Settings > Opening Files > Edit Pictures With. The right-click menu lists E and Delete too.
 - Shared code in `gui/picture_tools.py`; the panel's Open With and the viewer's share `_fill_open_with`.
 
-## 2026-11-20#03 -- The picture viewer: no hidden clicks, a click keeps the bar, a slider (questions 82A, 83A, 84A)
+## 2026-11-20#03 -- The picture viewer: no hidden clicks, a click keeps the bar, a slider
 
-- **82A: the glass bar takes clicks only once it is fully shown.** The bar could be clicked while it was still fading in, almost
+- **The glass bar takes clicks only once it is fully shown.** The bar could be clicked while it was still fading in, almost
   invisible, so a click near the bottom of a picture turned it on a rotate button nobody could see. A click on a bar that is not
   fully there now only brings it in.
-- **83A: a click on the picture shows the bar and keeps it** until the next click on the picture, which hides it. Moving the mouse
+- **A click on the picture shows the bar and keeps it** until the next click on the picture, which hides it. Moving the mouse
   still shows it for a moment, as before. A drag (panning a zoomed picture) and a double click (fit) are not clicks.
-- **84A: a slider for long folders.** A thin glass strip above the bar, nearly the window's width, shown with the bar when there
+- **A slider for long folders.** A thin glass strip above the bar, nearly the window's width, shown with the bar when there
   is more than one picture. Dragging shows "331 / 870 · name" above the handle and reads nothing until you let go; a click on
   the strip jumps there. In View as Glass, `dossier view` and pictures in F3. The bar's menus open above the strip.
 - All three live in the shared `FloatingBar`, so every window with the glass bar has them.
@@ -503,19 +518,19 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
 
 - `RELEASE` is 0.11, with its notes in `docs/releases/v0.11.md` (everything since 0.10, build 2026-11-18#09).
 
-## 2026-11-19#26 -- A trusted Linux launcher that changes is asked about again (question 73A)
+## 2026-11-19#26 -- A trusted Linux launcher that changes is asked about again
 
 - When you trust a `.desktop` launcher, Dossier now keeps its checksum with the path. If the file has changed since (edited, or
   replaced by a download), Dossier asks again and shows the command it now runs. Launchers trusted before this build are asked
   about once more, since no checksum was kept for them.
 - Not run on a real Linux desktop.
 
-## 2026-11-19#25 -- Edit the Names as Text shows the whole plan before renaming (question 77B)
+## 2026-11-19#25 -- Edit the Names as Text shows the whole plan before renaming
 
 - After you edit the names, the short box with up to ten "old -> new" lines is gone. In its place comes the plan window folder
   rules use: every rename listed, with Run and Close. Nothing is renamed until you press Run; Close leaves every name as it was.
 
-## 2026-11-19#24 -- Open With > Dossier opens the file; a moved dossier.exe keeps its switches (questions 75A, 76A)
+## 2026-11-19#24 -- Open With > Dossier opens the file; a moved dossier.exe keeps its switches
 
 - **The general "Dossier" entry in Windows' Open With** now runs `dossier open`, which opens a picture in the picture viewer and
   a text or Markdown file in the notepad, as F3 would choose; a folder or any other file still opens the file manager with the
@@ -525,19 +540,19 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   entry of this copy is brought up to date the same way.
 - Not run against a real Explorer; the installer was not rebuilt.
 
-## 2026-11-19#23 -- Open Folders with Dossier also wins over the desktop's own file (question 72A)
+## 2026-11-19#23 -- Open Folders with Dossier also wins over the desktop's own file
 
 - GNOME and KDE read `gnome-mimeapps.list` / `kde-mimeapps.list` before `mimeapps.list`, so a folder program named there
   used to win and the switch did nothing. Where that file already names a folder program, Dossier is now put first there too;
   switching off puts back exactly what was there. A desktop file that names nothing for folders is not created or touched.
 - Not run on a real Linux desktop.
 
-## 2026-11-19#22 -- "Fetch files sent to you..." on the Home page (question 74A)
+## 2026-11-19#22 -- "Fetch files sent to you..." on the Home page
 
 - The Tailnet row that takes Taildrop files is now called **Fetch files sent to you...** instead of "Files waiting for you...":
   Tailscale cannot tell whether files wait without taking them, so the row says what it does, not what it cannot know.
 
-## 2026-11-19#21 -- Rules per folder that propose a plan (card 68A)
+## 2026-11-19#21 -- Rules per folder that propose a plan
 
 - **Tools > Rules > Folder Rules...** gives a folder its own rules: name patterns, older than N days, larger than a size; move,
   copy or delete (to the recycle bin), with `<year>` and `<month>` of the file's date allowed in the destination. The first
@@ -547,7 +562,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   press Run. No box pops up on entering a folder.
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-19#20 -- Earlier Versions from snapshot folders (card 67B)
+## 2026-11-19#20 -- Earlier Versions from snapshot folders
 
 - **Earlier Versions...** (right-click a file or folder, or Tools > Compare) lists the moments in the snapshot folders above it
   that still hold it: NAS (`#snapshot`, `.snapshot`, `~snapshot`), ZFS (`.zfs/snapshot`) and btrfs with snapper
@@ -558,7 +573,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
 - Windows' Previous Versions and Time Machine are not included (option B). Not run on a real Mac or Linux desktop, nor on a real
   NAS, ZFS or btrfs volume.
 
-## 2026-11-19#19 -- What changed here since... (card 65A)
+## 2026-11-19#19 -- What changed here since...
 
 - **Tools > Compare > Remember This Folder's State** keeps every file below the folder with its size, time and checksum, in
   Dossier's own folder (`folder-states` in the settings folder), never in yours. In the background, with Cancel.
@@ -574,7 +589,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   bar's right-click uses. It does the same as before, for files and folders: the full path (folder and name) of the item under
   the cursor, or of each marked item, one per line.
 
-## 2026-11-19#17 -- Send to a tailnet device, and files waiting for you (card 64A)
+## 2026-11-19#17 -- Send to a tailnet device, and files waiting for you
 
 - **Send to Device** (right-click on files): sends them to one of your own tailnet devices with Taildrop (`tailscale file cp`),
   in the background with Cancel; an error shows Tailscale's own words. Offline devices are greyed; other users' devices are not
@@ -585,7 +600,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   it says so. Not run on a real Mac or Linux desktop, and not tried against a real Tailscale.
 - Tests: the Open With switch test waits for the tick as well as the registry (it failed once under a slow run).
 
-## 2026-11-19#16 -- Dossier's viewer and notepad in Windows' Open With (card 69C)
+## 2026-11-19#16 -- Dossier's viewer and notepad in Windows' Open With
 
 - **Settings > Opening Files > Offer Dossier's Picture Viewer in Open With / Offer Dossier's Notepad in Open With** put Dossier
   in Windows' Open With list for pictures (jpg, png, gif, webp, bmp, tiff, heic, svg) and text files (txt, md, log, ini, cfg,
@@ -595,7 +610,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   own choice or other programs. The one-file exe has the switches too; it registers the place it runs from.
 - Windows only. Not tried against a real Explorer Open With list; the installer was compiled, not run.
 
-## 2026-11-19#15 -- Tabs in the notepad (card 70)
+## 2026-11-19#15 -- Tabs in the notepad
 
 - **F4 on several marked files** opens them as tabs in one notepad window, each tab with its own text and its own question on
   closing (Ctrl+W closes a tab, Ctrl+Tab switches). F4 on one file still opens one window.
@@ -608,11 +623,11 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
 ## 2026-11-19#14 -- `dossier edit` opens the notepad on its own
 
 - **`dossier edit file...`** opens Dossier's notepad without the commander window, as `dossier view` does for the viewer: the
-  same editor as F4 (encoding, line endings, saving), one window per file for now (tabs follow with card 70); closing the
+  same editor as F4 (encoding, line endings, saving), one window per file for now (tabs follow later); closing the
   last one ends the program. A file that does not exist opens empty and is made when you save. `dossier edit --help` says how.
 - Not run on a real Mac or Linux desktop, or from the built exe.
 
-## 2026-11-19#13 -- Duplicates replaced with clones (card 66B)
+## 2026-11-19#13 -- Duplicates replaced with clones
 
 - **Find Duplicate Files > Replace with Clones...** replaces the checked copies with clones: each copy keeps its name, place
   and dates but shares the space of the copy that stays, and a later change to one copy changes only that copy. Shown as a
@@ -622,7 +637,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   and its tooltip says why.
 - Not run on a real Mac or Linux desktop, and the ReFS call is untested on a ReFS volume (only an injected copy was tested).
 
-## 2026-11-19#12 -- Rename by editing the names as text (card 63A)
+## 2026-11-19#12 -- Rename by editing the names as text
 
 - **Tools > Batch Rename > Edit the Names as Text** (also in the right-click Batch Rename submenu): the marked names open one
   per line in the F4 editor (Dossier's notepad, or your program with a "Done editing" box). Save and close, and Dossier lists the
@@ -632,7 +647,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
 - The rules at the top of the list can be switched off in Settings > Opening Files.
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-19#11 -- A sidebar of places, hidden by default (card 60B)
+## 2026-11-19#11 -- A sidebar of places, hidden by default
 
 - **View > Bars > Sidebar** shows a narrow list at the left of both panels: pinned folders, drives (with an eject mark where
   Eject works), servers and the Trash. A click opens the place in the active panel, as Enter on the Home page would; the
@@ -643,7 +658,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
 - Tests: the zip edit test no longer fails now and then (it read the zip while the save was swapping it in, and left it open).
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-19#10 -- Folders that spring open while dragging (card 62A)
+## 2026-11-19#10 -- Folders that spring open while dragging
 
 - **Holding dragged files over a folder, a tab or a drive on the Home page for about a second opens it**, so a drop can go
   deeper. On by default; Settings > Open Folders While Dragging Over Them switches it off. The ".." row, a locked tab, a Mac
@@ -653,7 +668,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   signal, the panel goes back about half a second after the pointer leaves it for good.
 - Not run on a real Mac or Linux desktop, nor with a real mouse drag (the tests send simulated drag events).
 
-## 2026-11-19#09 -- Compress and Extract Here in one click (card 61A)
+## 2026-11-19#09 -- Compress and Extract Here in one click
 
 - **Compress** (right-click, and Tools > Archives) packs the marked items into a zip beside them with no box: `report.txt.zip`
   for one item, the folder's name for several (`Archive.zip` at a drive's top); a taken name becomes "name 2.zip".
@@ -662,7 +677,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
 - Pack to Zip... and Unpack... keep their boxes. Neither entry is shown inside archives or on servers.
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-19#08 -- Typing in a panel jumps to a name on the Mac and Linux (card 57B); Ctrl+E
+## 2026-11-19#08 -- Typing in a panel jumps to a name on the Mac and Linux; Ctrl+E
 
 - **Settings > Typing in a Panel:** a letter typed in a file list either jumps to the first name that starts with what was
   typed (a pause of a second starts over; Backspace takes a letter off, Space joins a name) or goes to the command line as
@@ -672,7 +687,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   the check that the window is made of its parts stays.
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-19#07 -- Rename and New Folder in the row (card 58B)
+## 2026-11-19#07 -- Rename and New Folder in the row
 
 - **F2 renames in the list:** the name becomes a text field with the part before the extension selected; Enter keeps it, Esc
   cancels. The same plan, checks, conflict message and undo as the Rename box. Keys typed there stay in the field.
@@ -681,7 +696,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
 - The thumbnails view and folders inside archives keep the boxes.
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-19#06 -- Quick Look on the Mac and Linux (card 45A); File > Preview
+## 2026-11-19#06 -- Quick Look on the Mac and Linux; File > Preview
 
 - **File > Quick Look** (Ctrl+Y, Cmd+Y on the Mac) opens the system's own preview of the item under the cursor: `qlmanage -p`
   on the Mac, the GNOME previewer (sushi) on Linux when it is installed (called over D-Bus as its published interface says).
@@ -690,7 +705,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   the other keys are unchanged, and the right-click menu keeps its own View, Edit and Quick Look entries.
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-19#05 -- Finder's and the Linux desktops' keys as second keys (card 51A)
+## 2026-11-19#05 -- Finder's and the Linux desktops' keys as second keys
 
 - **On the Mac**, Finder's keys work as second keys: Cmd+Backspace moves to the Trash, Cmd+Up goes to the parent folder,
   Cmd+Down opens, Cmd+[ and Cmd+] go back and forward, Cmd+Shift+G edits the path, Cmd+Shift+. shows hidden files, Cmd+I opens
@@ -702,14 +717,14 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
 - A text field with the focus keeps these keys for itself, so Cmd+Backspace in the command line edits the text.
 - Not run on a real Mac or Linux desktop (Cmd+Shift+. in particular may need a check on a real Mac keyboard).
 
-## 2026-11-19#04 -- Ctrl+F is Search; Mark by Pattern on + and - (card 59A)
+## 2026-11-19#04 -- Ctrl+F is Search; Mark by Pattern on + and -
 
 - **Ctrl+F (Cmd+F on the Mac) opens Search in this folder** on every system; Alt+F7 still does. Ctrl+F was Mark by Pattern.
 - **Mark by Pattern is `+` and Unmark by Pattern is `-`** in a panel (the keypad's too), the classic commander keys; both are
   still in the Mark menu. In the command line and other text fields `+` and `-` type themselves. Ctrl+Shift+F is free.
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-19#03 -- A launcher for the Linux tarball, and Dossier as the folder program (card 52A)
+## 2026-11-19#03 -- A launcher for the Linux tarball, and Dossier as the folder program
 
 - **The Linux tarball offers, once, to add Dossier to the application menu** on its first start: a launcher and its icon in
   your own folders (`~/.local/share/applications`, `~/.local/share/icons`), nothing system-wide. A "no" is remembered;
@@ -721,7 +736,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   opens its folder.
 - Not run on a real Linux desktop.
 
-## 2026-11-19#02 -- Permissions in Properties on the Mac and Linux (card 53A)
+## 2026-11-19#02 -- Permissions in Properties on the Mac and Linux
 
 - **Properties has a Permissions tab** on the Mac and Linux: the owner and group, and read, write and run for owner, group and
   others as ticks (a filled square where the items differ; only the ticks you change are applied). "Also for everything inside"
@@ -732,7 +747,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   touched. There is no undo, and the question says so. Windows is unchanged.
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-19#01 -- Mac apps and packages as one file, Linux launchers and runnable files (card 50A)
+## 2026-11-19#01 -- Mac apps and packages as one file, Linux launchers and runnable files
 
 - **Mac apps and packages** (Mail.app, a Keynote file, a Photos library) show as one file, "App" or "Package" in the Type
   column: Enter starts or opens them through the system; Ctrl+Enter and the right-click **Show Package Contents** open them as
@@ -744,7 +759,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   Ctrl+Enter does what it did before.
 - Not run on a real Mac or Linux desktop: tested with the platform switched on in the tests and recorders for the programs.
 
-## 2026-11-18#14 -- Open With lists the system's programs on the Mac and Linux (card 49A)
+## 2026-11-18#14 -- Open With lists the system's programs on the Mac and Linux
 
 - **Open With on Linux** lists the programs the desktop names for the file's type, read straight from the XDG standard (the
   `.desktop` launchers, `mimeapps.list` and the shared MIME table, parent types included), the default first and marked
@@ -756,7 +771,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   desktop's launchers) to open the file with any program. Windows keeps Choose Another Program....
 - Not run on a real Mac or Linux desktop.
 
-## 2026-11-18#13 -- Eject on all three systems (card 47A) and the Trash as a place (card 46B)
+## 2026-11-18#13 -- Eject on all three systems and the Trash as a place
 
 - **Eject.** Removable drives, discs and shares can be ejected from the drive menu (Alt+F1/F2, an Eject submenu), the Home
   page's right-click menu and Go > Eject This Drive. The Mac uses `diskutil eject` (`unmount` for a share), Linux the desktop's
@@ -772,9 +787,9 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
   deletes for good. On the Mac the place opens Finder's Trash, where Put Back works for everything (option B).
 - Not run on a real Mac or Linux desktop; Eject on Windows not tried on a real USB stick yet.
 
-## 2026-11-18#12 -- The desktop's shares and phones (card 48A), and Add a Program on the Mac and Linux
+## 2026-11-18#12 -- The desktop's shares and phones, and Add a Program on the Mac and Linux
 
-- **Shares, phones and cameras mounted by the Linux desktop now appear** on the Home page and in the drive menu (card 48A). GVfs
+- **Shares, phones and cameras mounted by the Linux desktop now appear** on the Home page and in the drive menu. GVfs
   puts them under `/run/user/<id>/gvfs`, which Dossier skipped; each is now listed by a readable name ("media on nas", the
   phone's name): shares as network drives, so a delete there says it is permanent, phones and cameras as removable. KDE's
   network folders appear when KDE mounts them through `kio-fuse`.
@@ -788,7 +803,7 @@ In View as Glass, `dossier view` and pictures in F3 alike, except where it says 
 - **A Mac app on the tools bar starts.** An app is a folder, so it is started through the system's `open -a` (with the files, or
   `--args`); a Linux launcher (`.desktop`) is started by its own command, in a terminal when it asks for one.
 - New `core/desktop_entries.py` reads the freedesktop standards directly (launchers, `mimeapps.list`, the shared MIME types);
-  Open With (card 49) and the launchers (card 50) build on it.
+  Open With and the launchers build on it.
 - Not run on a real Mac or Linux desktop yet.
 
 ## 2026-11-18#11 -- The desktop's own folders, the Mac's hidden flag, AppleDouble files, attributes kept on a copy
@@ -824,29 +839,29 @@ The fixes without a card of the Mac and Linux review (`docs/comparison-review-ma
 - Tests made Mac-aware: the default glass look is dim there, and the administrator terminal on the Mac types `sudo -s` into
   Terminal rather than taking it as arguments.
 
-## 2026-11-18#08 -- Ready for a first Mac build (cards 36-44), and a Build workflow for the Mac and Linux
+## 2026-11-18#08 -- Ready for a first Mac build, and a Build workflow for the Mac and Linux
 
-The owner's Mac decisions of 2026-11-18 (cards 35-44, all option A; Linux option A), and what the macOS and Ubuntu test jobs found.
+The owner's Mac decisions of 2026-11-18, and what the macOS and Ubuntu test jobs found.
 - **A change of case only renames on the Mac too.** `Beach.JPG` to `Beach.jpg`, batch rename to capitals, `dossier check --fix`
   and the Health window's rename fixes failed on a Mac: its disk ignores case, as Windows does, but Dossier only knew that on
   Windows. The system itself is now asked whether both spellings reach the same file (`platform.is_case_only_change`), so it
   also holds for a FAT or NTFS stick on Linux, and a case-sensitive volume still treats `a` and `A` as two files.
 - **A tar opened through 7-Zip no longer shows `@PaxHeader` entries** (the Mac's 7-Zip lists a tar's extra headers as files).
-- **The drive list on a Mac (36A)** comes from the Mac's own mount list (`getmntinfo`, the call behind `mount`): the start-up
+- **The drive list on a Mac** comes from the Mac's own mount list (`getmntinfo`, the call behind `mount`): the start-up
   disk as /, disks under /Volumes as removable, shares (smbfs, nfs, afpfs, webdav) as network drives, so a delete on a share
   still says it is permanent. The system's hidden volumes are left out.
-- **Tags on a Mac (37A)** are kept as on Linux and mirrored into Finder's own tags, so they show in Finder; a file tagged in
+- **Tags on a Mac** are kept as on Linux and mirrored into Finder's own tags, so they show in Finder; a file tagged in
   Finder alone shows Finder's tags. A Finder colour (Red, Blue...) given as the colour label becomes Finder's colour tag.
-- **Terminal and iTerm (38A)** are terminal profiles on the Mac (iTerm only when installed). The administrator terminal and an
+- **Terminal and iTerm** are terminal profiles on the Mac (iTerm only when installed). The administrator terminal and an
   SSH session type their command into a new window (the Mac asks once whether Dossier may control the app).
-- **Keys (39A):** completing a name in the command line is Option+Space on the Mac (Cmd+Space is Spotlight). The first start on
+- **Keys:** completing a name in the command line is Option+Space on the Mac (Cmd+Space is Spotlight). The first start on
   a Mac shows a short note about the F-keys and Fn. The notepad's block selection now uses a font that is really fixed width
   (a proportional one made the block ragged) and handles Alt+Shift (Option+Shift) with the arrows itself.
-- **Frosted glass (40A):** the picture viewer starts with dim glass on the Mac, and both glass settings say why macOS will
+- **Frosted glass:** the picture viewer starts with dim glass on the Mac, and both glass settings say why macOS will
   ask for the Screen Recording permission before it does.
-- **Small gaps (44A):** the creation date stays greyed on the Mac, with a tooltip that says so; no command-line link is offered.
+- **Small gaps:** the creation date stays greyed on the Mac, with a tooltip that says so; no command-line link is offered.
 - **Build workflow** (`.github/workflows/build.yml`, started by hand): a zip of an unsigned Dossier.app for Apple Silicon with a
-  note on Open Anyway (41A, 42A), and a Linux tarball built on Ubuntu 22.04. Neither updates itself (43A): Check for Updates
+  note on Open Anyway, and a Linux tarball built on Ubuntu 22.04. Neither updates itself: Check for Updates
   links to the newer build. `tools/make_icons.py --icns` makes the Mac icon from the master SVG at build time.
 - Tests: no longer assume a terminal program on Linux runners, that a small copy reports progress per chunk where the
   system's own copy reports per 16 MB (Linux), or that a tab bar at 175 percent always has a half row.
@@ -1080,7 +1095,7 @@ library or Qt modules already in the build, so they work the same on Linux.
 
 ## 2026-11-07#07 -- Git awareness: the branch and what changed, read-only
 
-The parts of `docs/git-awareness-plan-2026-11-07.md` the owner said yes to (cards 1-4 and 8; 5-7 later). Dossier never writes to a
+The parts of `docs/git-awareness-plan-2026-11-07.md` the owner said yes to. Dossier never writes to a
 repository: no init, commit, sync or restore.
 
 - **In a folder that is in a git repository, the panel's bar shows the branch and what changed**: "⎇ main · 3 changed, 1 new · 2
@@ -1274,8 +1289,8 @@ repository: no init, commit, sync or restore.
 - **Skip what is already there and the same** (copy plan step 5, "finish the job"): an F5 option that leaves out every file already at the destination with the same size and time (Compare's rule, with the summer-time hour), or with Verify on the same content. A second run after a failed night copy copies only what is missing or changed, with no questions.
 - **Tools > Operations > Export Log...** (copy plan step 4, as the owner changed it): after a big job (500 steps, 1 GB or a minute), a Markdown table of every step (path, size, result, retries, seconds) saved where you choose. Nothing is written unless you ask.
 - **Reconnect** for SFTP, SCP and FTP: a connection that dies in the middle of a copy is made again from the saved login (a key file, the agent, or a stored password; never a question) and the copy goes on. A lost connection now counts as a network error, so the copy waits and tries the file again; a login that would need a question stops as before.
-- **Go > Folder Tree...** (Alt+F10, review card 26, the popup only): the drive's folders as a tree, opened down to where you are; Enter goes there.
-- **The Share column** (review card 32): each row's part of the folder in percent, filled once Folder Sizes has added up every folder (right-click a column header to show it).
+- **Go > Folder Tree...** (Alt+F10, the popup only): the drive's folders as a tree, opened down to where you are; Enter goes there.
+- **The Share column**: each row's part of the folder in percent, filled once Folder Sizes has added up every folder (right-click a column header to show it).
 - The owner's decisions on the remaining Later points are in the review documents: saved searches and the Linux package stay Later; Quick View, synchronized browsing, search inside archives, saving the listing, Everything, every key changeable, single or stacked panels, and backup mode are not planned.
 - New tests: `tests/test_reconnect.py`, `tests/test_job_log.py`, `tests/test_folder_tree.py`, and Share and finish-the-job tests.
 
@@ -1287,31 +1302,31 @@ repository: no init, commit, sync or restore.
 ## 2026-11-05#15 -- Release 0.6
 
 - `RELEASE = "0.6"`, notes in `docs/releases/v0.6.md`; the first release with the installer (`dossier-setup.exe`, one-folder build) beside the one-file `dossier.exe`.
-- The README opens with what only Dossier has together (a plan before every change, servers and the tailnet as folders, folder notes, an assistant that only proposes) and "everything built in, no plugins" (comparison review card 1), and describes both downloads.
+- The README opens with what only Dossier has together (a plan before every change, servers and the tailnet as folders, folder notes, an assistant that only proposes) and "everything built in, no plugins", and describes both downloads.
 
-## 2026-11-05#14 -- The installed Dossier starts in under a second, and updates through its installer (comparison review card 2, option A)
+## 2026-11-05#14 -- The installed Dossier starts in under a second, and updates through its installer
 
 - **The installer ships the one-folder build:** an installed Dossier starts in 0.87 s (median of five, measured with `tools/time_startup.py`); the one-file `dossier.exe` takes 3.38 s, because it unpacks itself into a temporary folder at every start. The one-file exe stays the portable download. `dossier.spec` builds the folder with `DOSSIER_BUILD=folder`; `build_installer.bat` and the release workflow do that before making `dossier-setup.exe`.
 - **Check for Updates in an installed copy** (redactor_common 2026-11-05#03): it recognises the install by the uninstaller beside the program, downloads the new `dossier-setup.exe` (checked against GitHub's SHA-256 like every update), closes Dossier and runs the installer silently; the installer replaces the folder and starts Dossier again. A bare copy updates as before, by swapping `dossier.exe`. Tested for real: an installed copy updated itself through the installer and was started again by it.
 - Known small leftover: the downloaded `dossier-setup.exe` stays in the temporary folder after an update.
 
-## 2026-11-05#13 -- File names coloured by type (comparison review card 9, option C); timing tools
+## 2026-11-05#13 -- File names coloured by type; timing tools
 
 - **Names are coloured by type**, as in Just Manager, in four groups: pictures, video and music (teal), archives (coral), documents and code (blue), programs (muted red), each with its own shade for the light and the dark scheme. Hidden and system files are dimmed; a marked file keeps the gold of marks over its type. The extensions are the ones the icons use, so a name's colour and its icon always agree.
 - **Settings > Appearance > File Colours...** switches it off, or changes a group's extensions and colours (Back to the Defaults puts them back).
 - **Two timing tools** for the comparison review: `tools/time_startup.py` (start of the process to a window you can type in, from the source and for an exe; it runs offscreen with its own settings file) and `tools/time_big_folders.py` (listing, sorting, marking and copying 10,000 and 100,000 files, locally or on the NAS). The window prints `dossier-ready` when `DOSSIER_STARTUP_PROBE` names a folder for its settings.
 - New test `tests/test_file_colors.py`.
 
-## 2026-11-05#12 -- Commands on the server: checksums and copies run there when you allow it (review card 34)
+## 2026-11-05#12 -- Commands on the server: checksums and copies run there when you allow it
 
 - **"Allow commands on this server"** in the server's settings (SFTP and SCP only, off by default). With it on, a checksum of a file on that server is worked out there (`sha256sum`), and a copy from one folder of the server to another runs there (`cp -p`), instead of every byte coming to this computer and, for a copy, going back. Checksums, manifests (also the assistant's `write_manifest` and `compare_with_manifest`) and copies, in the window and in the assistant, all use it.
 - **Only Dossier's own commands:** fixed command lines built in `core/remote_commands.py`, every name quoted, never a command line from the assistant or anyone else. The copy goes to a part file that takes its name at the end, as every copy does, so nothing is overwritten that the plan did not say.
 - **It can only make things faster:** with the switch off, no shell for the account, or the command missing or failing, the work goes the ordinary way over SFTP. For an SFTP server Dossier opens a second ssh with a shell for the commands; it closes with the server.
 - New test `tests/test_remote_commands.py` (a real shell, including a file name made to try to run a command).
 
-## 2026-11-05#11 -- The assistant can carry out its own plans when you allow it (review card 33); decisions of the comparison review
+## 2026-11-05#11 -- The assistant can carry out its own plans when you allow it; decisions of the comparison review
 
-- **Settings > Assistant Access > Let it carry out its own plans without asking** (card 33, off by default, only with file changes allowed): `commit_plan` then runs the plan in the assistant's server itself, so a job started from a phone works with the Dossier window closed. The guard rails are in the core (`assistant/planning.py`): the plan is made again at that moment and every path checked against the listed folders again; a file in the way is never overwritten (that step is left out and reported); a delete that cannot go to a recycle bin (a server, network drive, USB stick, or asked as permanent) still goes to the window for your Run; a read-only server stays read-only.
+- **Settings > Assistant Access > Let it carry out its own plans without asking** (off by default, only with file changes allowed): `commit_plan` then runs the plan in the assistant's server itself, so a job started from a phone works with the Dossier window closed. The guard rails are in the core (`assistant/planning.py`): the plan is made again at that moment and every path checked against the listed folders again; a file in the way is never overwritten (that step is left out and reported); a delete that cannot go to a recycle bin (a server, network drive, USB stick, or asked as permanent) still goes to the window for your Run; a read-only server stays read-only.
 - **Done by the assistant while you were away:** the next time the window runs it lists what the assistant did on its own (from `done-unattended.jsonl` beside the call log), once.
 - The window and the server make an assistant's plans with the same code now (`assistant/planning.build_plans`).
 - Spec X3 and `docs/assistant.md` say so. Tested with the owner's job: a folder copied to an SFTP folder with no window, then checked with a manifest (every file there, the same checksum).
@@ -1319,54 +1334,54 @@ repository: no init, commit, sync or restore.
 - The F5 / F6 code moved out of the main window into `gui/transfer.py` (the window stays under its size limit).
 - New test `tests/test_assistant_unattended.py`.
 
-## 2026-11-05#10 -- F4 on files on servers and inside zips (review card 25)
+## 2026-11-05#10 -- F4 on files on servers and inside zips
 
-- **F4 on a file on a server, or inside a zip, edits a private copy and writes it back on every save** (card 25). The copy is in Dossier's temporary folder; a save uploads it to the server, or puts it into the zip with one rewrite (the old zip to the recycle bin, as for every zip change). The editor program of Settings > Opening Files works too: its saves are noticed and written back.
+- **F4 on a file on a server, or inside a zip, edits a private copy and writes it back on every save**. The copy is in Dossier's temporary folder; a save uploads it to the server, or puts it into the zip with one rewrite (the old zip to the recycle bin, as for every zip change). The editor program of Settings > Opening Files works too: its saves are noticed and written back.
 - **Nothing is overwritten that changed meanwhile:** before writing, the original is looked at again; when its size or time differ from when it was copied, nothing is written and the window says where your version is kept.
 - **Only where changes are allowed:** a server whose read-only switch is on is never written to (F4 says so), and only zip and zip-based archives can be changed; a 7z or RAR says why not.
 - **Mark by Pattern** with an empty name and no other test does nothing, as before (an empty name with a size, date or attribute test marks every name that passes it).
 - New test `tests/test_review_remote_edit.py`; the tests of the zip view, the Help menu and the pattern box follow.
 
-## 2026-11-05#09 -- F5 and F6 to any folder, copy as a new name, and copy options (review cards 22, 23)
+## 2026-11-05#09 -- F5 and F6 to any folder, copy as a new name, and copy options
 
-- **The F5 / F6 box has an editable destination** (card 22), the other panel's folder to start with, with folder completion. A name like `backup` (or `backup\`) is a folder inside the other panel's folder and is made when it is missing; a full path works too. For one item, a path that is not a folder is its new name: F5 with `report-old.pdf` copies as, F6 moves as. Several items into a path that is a file are refused. A copy into the folder it comes from is a duplicate beside it (`a (2).txt`).
-- **Copy options** (card 23) in the same box: Only files named (`*.jpg;*.png !thumb*`, as Mark by Pattern; folders only when something in them is copied), Put every file straight into the destination (flatten), and Replace only with a newer file (an existing newer file is left, an older one replaced). Verify is in the box as before.
+- **The F5 / F6 box has an editable destination**, the other panel's folder to start with, with folder completion. A name like `backup` (or `backup\`) is a folder inside the other panel's folder and is made when it is missing; a full path works too. For one item, a path that is not a folder is its new name: F5 with `report-old.pdf` copies as, F6 moves as. Several items into a path that is a file are refused. A copy into the folder it comes from is a duplicate beside it (`a (2).txt`).
+- **Copy options** in the same box: Only files named (`*.jpg;*.png !thumb*`, as Mark by Pattern; folders only when something in them is copied), Put every file straight into the destination (flatten), and Replace only with a newer file (an existing newer file is left, an older one replaced). Verify is in the box as before.
 - The box now comes before the conflict question, so a changed destination is planned once and its conflicts asked about once. A drop with Settings > Copy and Move > ask on drop gets the same box.
 - New test `tests/test_review_transfer.py`.
 
-## 2026-11-05#08 -- Many archives at once, tags in batch rename, text diff, nested folders, hidden files, tabs, sort keys, Ctrl+K (review cards 4, 5, 7, 9, 11, 13, 14, 16)
+## 2026-11-05#08 -- Many archives at once, tags in batch rename, text diff, nested folders, hidden files, tabs, sort keys, Ctrl+K
 
-- **Unpack and Convert work on all marked archives** (card 4). Alt+F9 with several marked asks once: each into a folder of its own name beside it (no `x\x` when the archive already holds that one folder), or all into this panel's folder; one plan, so conflicts are asked about once. Convert Archive to Zip converts each, and names the ones it left out (zips, other files).
-- **Batch rename can use tags** (card 5): `%artist%`, `%album%`, `%title%`, `%track%`, `%tagyear%`, `%series%`, `%number%` and `%taken%` (a photo's EXIF date). They are read on a thread before the dialog opens, only when music, comic, video or photo files are marked; a file without the tag leaves it empty, and a `/` in a tag never makes a folder.
-- **Compare Two Files shows text side by side** (card 7): two text files that differ (up to 4 MB) open in a window with the changed lines tinted and a Next Difference button. Binary files keep the byte answer.
-- **F7 makes nested folders** (card 9): `a\b\c` makes the missing ones, one Ctrl+Z takes them away again (innermost first). The same inside a zip.
-- **View > Show Hidden and System Files** (card 11, Ctrl+H): on by default; off leaves them out of both panels (dot names on Linux), and the panel's count says how many are not shown.
-- **Tabs** (card 13): right-click a tab for Duplicate Tab, Open in the Other Panel, Lock Tab (a folder opened in a locked tab opens in a new tab; the tab shows a lock), Close Tab, Close Other Tabs, Close Tabs to the Right and Reopen Closed Tab. Go > Tabs > Reopen Closed Tab brings back the last closed tab of the panel, on the item it stood on (the last 20, this session).
-- **Ctrl+F3 to Ctrl+F6 sort** by name, type, date and size (card 14), as in Total Commander and Far; again reverses. They are in the function-key table and can be changed in Settings > Function Keys. **The bar shows the Ctrl row only when Ctrl is held alone for 0.4 s**, so a quick Ctrl+C or Ctrl+V never makes it flicker (it used to stay put because the Ctrl row was empty).
-- **Command palette** (card 16): Help > Command Palette... (Ctrl+K), the redactor_common one: type a few letters of any command and press Enter.
+- **Unpack and Convert work on all marked archives**. Alt+F9 with several marked asks once: each into a folder of its own name beside it (no `x\x` when the archive already holds that one folder), or all into this panel's folder; one plan, so conflicts are asked about once. Convert Archive to Zip converts each, and names the ones it left out (zips, other files).
+- **Batch rename can use tags**: `%artist%`, `%album%`, `%title%`, `%track%`, `%tagyear%`, `%series%`, `%number%` and `%taken%` (a photo's EXIF date). They are read on a thread before the dialog opens, only when music, comic, video or photo files are marked; a file without the tag leaves it empty, and a `/` in a tag never makes a folder.
+- **Compare Two Files shows text side by side**: two text files that differ (up to 4 MB) open in a window with the changed lines tinted and a Next Difference button. Binary files keep the byte answer.
+- **F7 makes nested folders**: `a\b\c` makes the missing ones, one Ctrl+Z takes them away again (innermost first). The same inside a zip.
+- **View > Show Hidden and System Files** (Ctrl+H): on by default; off leaves them out of both panels (dot names on Linux), and the panel's count says how many are not shown.
+- **Tabs**: right-click a tab for Duplicate Tab, Open in the Other Panel, Lock Tab (a folder opened in a locked tab opens in a new tab; the tab shows a lock), Close Tab, Close Other Tabs, Close Tabs to the Right and Reopen Closed Tab. Go > Tabs > Reopen Closed Tab brings back the last closed tab of the panel, on the item it stood on (the last 20, this session).
+- **Ctrl+F3 to Ctrl+F6 sort** by name, type, date and size, as in Total Commander and Far; again reverses. They are in the function-key table and can be changed in Settings > Function Keys. **The bar shows the Ctrl row only when Ctrl is held alone for 0.4 s**, so a quick Ctrl+C or Ctrl+V never makes it flicker (it used to stay put because the Ctrl row was empty).
+- **Command palette**: Help > Command Palette... (Ctrl+K), the redactor_common one: type a few letters of any command and press Enter.
 - New test `tests/test_review_medium.py`.
 
-## 2026-11-05#07 -- An editor of your choice, Open With, marking by size and date, Search skips folders (review cards 2, 3, 6, 15)
+## 2026-11-05#07 -- An editor of your choice, Open With, marking by size and date, Search skips folders
 
-- **F4 can open another editor** (card 2): Settings > Opening Files > Edit (F4) in Another Program... picks a program (VS Code, Notepad++); F4 then starts it with the file, as a tools-bar tool is started. Edit (F4) in Dossier's Notepad goes back. A file too large for the notepad now says where to choose a program.
-- **Open With** (card 3) in the right-click menu: the tools bar's programs (its folders as submenus), run on what was clicked, then Choose Another Program... (the Windows chooser, for one file on this computer).
-- **Mark by Pattern can test size, date and attributes** (card 6): the Ctrl+F box has the Search dialog's At least / At most, changed on or after / before, and Hidden, Read-only, System, Archive. An empty name marks every name that passes the rest ("everything over 1 GB"). It reads only the listing the panel holds.
-- **Search skips folders** (card 15): a Skip folders field (`node_modules;.git;build*`; a plain name must be the whole name, `*` and `?` make a pattern), kept between sessions, with a Programmer's List button. Skipped folders are neither searched nor listed. The Search dialog can also ask for attributes. `dossier find --skip` and the assistant's `search` (`skip_folders`) have it too.
+- **F4 can open another editor**: Settings > Opening Files > Edit (F4) in Another Program... picks a program (VS Code, Notepad++); F4 then starts it with the file, as a tools-bar tool is started. Edit (F4) in Dossier's Notepad goes back. A file too large for the notepad now says where to choose a program.
+- **Open With** in the right-click menu: the tools bar's programs (its folders as submenus), run on what was clicked, then Choose Another Program... (the Windows chooser, for one file on this computer).
+- **Mark by Pattern can test size, date and attributes**: the Ctrl+F box has the Search dialog's At least / At most, changed on or after / before, and Hidden, Read-only, System, Archive. An empty name marks every name that passes the rest ("everything over 1 GB"). It reads only the listing the panel holds.
+- **Search skips folders**: a Skip folders field (`node_modules;.git;build*`; a plain name must be the whole name, `*` and `?` make a pattern), kept between sessions, with a Programmer's List button. Skipped folders are neither searched nor listed. The Search dialog can also ask for attributes. `dossier find --skip` and the assistant's `search` (`skip_folders`) have it too.
 - One test for both: `core.search.fits` (size, date, attributes) is used by Search and by Mark; `core.search.skip_test` by Search, the command line and the assistant.
 - New test `tests/test_review_medium_pairs.py`.
 
-## 2026-11-05#06 -- The small gaps from the functionality review (cards 1, 8, 10, 12, 17-21)
+## 2026-11-05#06 -- The small gaps from the functionality review
 
 From `docs/functionality-review-2026-11-05.md`, the owner's Yes list.
-- **F4 says the right reason** (card 1): a file on a server is "on a server" (copy it to this computer, edit it, copy it back), not "inside an archive".
-- **New File opens the new file in the editor** (card 8), as Total Commander and Far do. A file made by Paste as New File does not.
-- **Rename selects the name without its extension** (card 10): F2 on `report.pdf` selects `report`, so typing keeps `.pdf`. A folder's whole name is selected; so is `.gitignore`. The same box inside a zip.
-- **The panel says what it holds** (card 12): "3 folders, 12 files, 45 MB" beside the free space, with "(12 of 40 shown)" while filtered. Folder sizes count once they are added up.
-- **Name and path to the command line** (card 17): Ctrl+J puts the name under the cursor into the command line, Ctrl+Shift+J its full path, quoted when it holds a space. Tools > Command Line holds them and the history.
-- **Show in Explorer** (card 18): File > Show in Explorer selects the item in Explorer (the folder itself on empty space: right-click > Open This Folder in Explorer). Inside an archive it shows the archive. Finder on a Mac, the file manager on Linux.
-- **Root of the Drive** (card 19): Ctrl+Backspace goes to the top of the drive, share or server (out of an archive too), standing on the folder the way down starts with. Go menu.
-- **Space on a folder adds up its size** (card 20), so the marked total in the status line is true. Only once per folder and listing.
-- **Copy Names as Text and Copy This Folder's Path** (card 21) beside Copy Paths as Text in the Edit menu.
+- **F4 says the right reason**: a file on a server is "on a server" (copy it to this computer, edit it, copy it back), not "inside an archive".
+- **New File opens the new file in the editor**, as Total Commander and Far do. A file made by Paste as New File does not.
+- **Rename selects the name without its extension**: F2 on `report.pdf` selects `report`, so typing keeps `.pdf`. A folder's whole name is selected; so is `.gitignore`. The same box inside a zip.
+- **The panel says what it holds**: "3 folders, 12 files, 45 MB" beside the free space, with "(12 of 40 shown)" while filtered. Folder sizes count once they are added up.
+- **Name and path to the command line**: Ctrl+J puts the name under the cursor into the command line, Ctrl+Shift+J its full path, quoted when it holds a space. Tools > Command Line holds them and the history.
+- **Show in Explorer**: File > Show in Explorer selects the item in Explorer (the folder itself on empty space: right-click > Open This Folder in Explorer). Inside an archive it shows the archive. Finder on a Mac, the file manager on Linux.
+- **Root of the Drive**: Ctrl+Backspace goes to the top of the drive, share or server (out of an archive too), standing on the folder the way down starts with. Go menu.
+- **Space on a folder adds up its size**, so the marked total in the status line is true. Only once per folder and listing.
+- **Copy Names as Text and Copy This Folder's Path** beside Copy Paths as Text in the Edit menu.
 - The menu rules allow 16 entries a menu (File has 16 now).
 - New test `tests/test_review_small.py`.
 
@@ -1465,7 +1480,7 @@ Health (C5, C6, D17):
 - **Dragging a picture over a panel** no longer decodes it on every mouse move; it is decoded once, at the drop.
 - **Still on the window's thread:** the viewer reading its first page and a Markdown file; saving in the notepad; a drag from a server or an archive out to Explorer, which copies the file (up to 64 MB) when Explorer asks for it at the drop.
 
-## 2026-11-04#05 -- Steadier tests (code review 2026-11-04, T1 to T9)
+## 2026-11-04#05 -- Steadier tests (code review 2026-11-04)
 
 - **The first look for Tailnet devices** is started by a timer that belongs to the window, so it can never fire after the window is gone. This is the only change to the program itself.
 - **Tests read a panel only once its folder has been listed.** In a test the panel now waits up to 10 seconds for a folder before it goes "pending"; in the program it is 0.15 seconds. On a busy machine a listing took longer than 0.15 seconds now and then, the test read the old rows, and about one full run in four failed. The tests of slow folders keep the real 0.15 seconds (`short_nav_budget`).
