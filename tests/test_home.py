@@ -87,7 +87,7 @@ def test_listing_the_page_never_asks_the_disks_anything():
     asked = []
     p = provider(exists=lambda path: asked.append(path) or False)
     build_entries(p)
-    assert all(a.startswith(ME) for a in asked)                                 # only the user's folders were checked
+    assert all(a.startswith(ME) or a == "/Applications" for a in asked)         # only the user's folders were checked (and the Mac's apps)
 
 
 # the file systems ---------------------------------------------------------------------------------------------------

@@ -222,6 +222,23 @@ def test_selection_effects_for_delete_and_undo_report(tmp_path):
     assert report.moved == {str(tmp_path / "dst" / "f"): str(tmp_path / "src" / "f")}
 
 
+@pytest.mark.parametrize("make", [plan_copy, plan_move])
+def test_a_job_added_while_paused_does_nothing_until_it_is_resumed(tmp_path, make):
+    """Found by the Tests workflow on the Mac, 2026-12-24: the job began first and was paused after, so a small file could be done already."""
+    (tmp_path / "src").mkdir()
+    (tmp_path / "dst").mkdir()
+    (tmp_path / "src" / "a").write_text("a")
+    pump = Pump()
+    runner = JobRunner(pump, progress_interval=0)
+    job = run_plan_job(runner, make(fs, [str(tmp_path / "src" / "a")], str(tmp_path / "dst")), fs, paused=True)
+    assert not job.wait(0.3)
+    assert os.listdir(tmp_path / "dst") == [] and os.listdir(tmp_path / "src") == ["a"]
+    job.token.resume()
+    wait_done(job, pump)
+    runner.shutdown()
+    assert job.state is JobState.DONE and os.listdir(tmp_path / "dst") == ["a"]
+
+
 def test_run_plan_job_cancel_still_records_what_was_done(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "dst").mkdir()

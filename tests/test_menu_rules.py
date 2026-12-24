@@ -3,6 +3,7 @@
 A new command that breaks one of these goes into a submenu, takes the label of its menu-bar command, or is named here with the reason.
 """
 import os
+import sys
 import zipfile
 
 import pytest
@@ -158,10 +159,12 @@ def test_no_menu_says_return_for_the_enter_key(world):
         for act in menu.actions():
             shown = act.text().partition("\t")[2] or command_keys(act)
             assert "Return" not in shown and "Return" not in command_keys(act), (path_of(menu), act.text())
-    assert command_label(win.act_properties) == "Properties" and "Enter" in command_keys(win.act_properties)
+    mac = sys.platform == "darwin"                        # its menus show keys as symbols
+    enter, alt_enter = ("\u21b5", "\u2325\u21b5") if mac else ("Enter", "Alt+Enter")
+    assert command_label(win.act_properties) == "Properties" and enter in command_keys(win.act_properties)
     win.command_palette.refresh()                         # the palette: names without the hint, keys with Enter
     found = {c.title: c.shortcut for c in win.command_palette._commands}
-    assert "Properties" in found and "Alt+Enter" in found["Properties"] and "Parent Folder" in found
+    assert "Properties" in found and alt_enter in found["Properties"] and "Parent Folder" in found
     assert not any("\t" in t or "Return" in s for t, s in found.items())
 
 
