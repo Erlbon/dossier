@@ -2,6 +2,10 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-24#02 -- Release 0.18
+
+- The release text is in `docs/releases/v0.18.md`. The program works as in build 2026-12-24#01.
+
 ## 2026-12-24#01 -- Clearer words about deleted and replaced files
 
 - **`check --fix --delete-junk`** no longer deletes for good where there is no recycle bin. It stops and changes nothing, unless you add
