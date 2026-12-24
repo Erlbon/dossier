@@ -979,6 +979,10 @@ def execute(
             pause(min(0.05, max(0.0, end - time.monotonic())))
 
     def run_one(i: int, op: Op) -> None:
+        try:
+            check(cancel)                            # waits here while paused, so no kind of step begins during a pause
+        except Cancelled:
+            return                                   # never started: it has no result
         if (cancel is not None and cancel.cancelled) or stop.is_set():
             return                                   # never started: it has no result
         counts_bytes = op.kind is Kind.COPY or (op.kind is Kind.MOVE and not op.is_dir)

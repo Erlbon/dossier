@@ -378,7 +378,8 @@ def connect(c: Connection, password: str, known_hosts: str, askpass_folder: str,
     except OSError as e:
         raise ConnectError(f"ssh could not be started: {e}")
     errors: list = []
-    threading.Thread(target=_drain, args=(process.stderr, errors), daemon=True, name="ssh-stderr").start()
+    reader = threading.Thread(target=_drain, args=(process.stderr, errors), daemon=True, name="ssh-stderr")
+    reader.start()
     watchdog = threading.Timer(timeout, process.kill)
     watchdog.start()
 
@@ -410,6 +411,7 @@ def connect(c: Connection, password: str, known_hosts: str, askpass_folder: str,
             process.wait(timeout=2)
         except subprocess.TimeoutExpired:
             process.kill()
+        reader.join(timeout=2)                         # ssh has ended, but what it said may not be read yet: without it, a refused password looked like no answer
         text = "".join(errors)
         raise ConnectError(friendly(text) or "The connection could not be made (no answer from the server)",
                            "auth" if "permission denied" in text.lower() else "")

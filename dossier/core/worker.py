@@ -72,9 +72,12 @@ class JobRunner:
         *,
         on_progress: Optional[ProgressFn] = None,
         on_done: Optional[Callable[[Job], None]] = None,
+        paused: bool = False,
     ) -> Job:
-        """Run ``fn(progress, cancel)`` in the background. Returns at once."""
+        """Run ``fn(progress, cancel)`` in the background. Returns at once. ``paused``: its token is paused before the work can begin."""
         job = Job(label)
+        if paused:
+            job.token.pause()
         self._pool.submit(self._run, job, fn, on_progress, on_done)
         return job
 
@@ -137,6 +140,7 @@ def run_plan_job(
     on_done: Optional[Callable[[Job], None]] = None,
     trasher=None,
     options=None,
+    paused: bool = False,
 ) -> Job:
     """Run a plan in the background. When it ends, on the dispatcher thread, the undo journal gets
     its entry and the selection follows the moved and deleted items; then ``on_done`` is called.
@@ -160,4 +164,4 @@ def run_plan_job(
         if on_done is not None:
             on_done(job)
 
-    return runner.submit(plan.title, work, on_progress=on_progress, on_done=finished)
+    return runner.submit(plan.title, work, on_progress=on_progress, on_done=finished, paused=paused)

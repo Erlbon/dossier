@@ -129,12 +129,10 @@ class OperationQueueMixin:
         if verify is not None:                           # a planned operation carries its own Verify choice
             options = replace(options, verify=verify)
         job = run_plan_job(self.runner, plan, self.fs, selection=self.selection, undo_log=self.undo_log,
-                           on_progress=progress, on_done=finished, options=options,
+                           on_progress=progress, on_done=finished, options=options, paused=self.paused,
                            **({} if self.trasher is None else {"trasher": self.trasher}))
         holder["job"] = job
         job.paths = tuple(p for op in plan.ops for p in (op.src, op.dst) if p)      # Eject waits for the jobs on its drive
-        if self.paused:
-            job.token.pause()
         self._jobs.append(job)
         self._job = self._jobs[0]
         self._update_queue_label()
