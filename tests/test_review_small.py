@@ -156,6 +156,7 @@ def test_the_explorer_command_quotes_the_path_for_select():
 # 19 ----------------------------------------------------------------------------------------------------------------------------
 def test_ctrl_backspace_goes_to_the_root_and_stands_on_the_way_back(world):
     win, _d, left, *_ = world
+    win.apply_second_keys("windows")                                  # on the Mac, Cmd+Backspace deletes and this key is another
     deep = left / "x" / "y"
     deep.mkdir(parents=True)
     win.left.set_folder(str(deep))

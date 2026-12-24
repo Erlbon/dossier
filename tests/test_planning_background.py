@@ -44,12 +44,12 @@ def test_the_window_answers_at_once_while_a_big_plan_is_worked_out(world, monkey
     start_copy(win, left)                                       # returns at once, whatever the size of the plan
     assert win.busy and not dialogs.confirms                    # the plan is still being made
     ticks = 0
-    end = time.time() + 0.3
+    end = time.time() + 0.6
     while time.time() < end:                                    # and the window keeps handling events meanwhile
         QApplication.processEvents()
         ticks += 1
         time.sleep(0.005)
-    assert ticks > 20
+    assert ticks > 5                                            # a blocked window gives 1; a slow computer about 25 a second
     pump(win, lambda: bool(dialogs.confirms), timeout=15)
     assert "tree" in dialogs.confirms[-1][1] and "Copy 1 item" in dialogs.confirms[-1][1]
 

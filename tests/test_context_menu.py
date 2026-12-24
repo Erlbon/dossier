@@ -35,7 +35,7 @@ def test_a_file_gets_the_file_commands(world):
     win, d, left, *_ = world
     filled(win, left)
     menu = win.build_context_menu(win.left, row_of(win, "a.txt"))
-    t = texts(menu)
+    t = [x for x in texts(menu) if x != "Quick Look"]                   # after View where the system has a previewer (the Mac)
     assert t[:3] == ["Open", "View", "Edit"] and "Rename" in t and "Delete" in t and "Properties" in t
     assert "Open in a New Tab" not in t and "Unpack..." not in t
     assert "Pack to Zip..." in t and "Copy to the Other Panel" in t and "Copy Path" in t

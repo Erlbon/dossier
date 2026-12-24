@@ -73,6 +73,7 @@ def test_a_second_shift_range_adds_to_the_marks_already_made(world):
 
 def test_ctrl_arrows_move_without_marking_and_ctrl_space_marks_in_place(world):
     win, _d, left, *_ = world
+    win.apply_second_keys("windows")                                    # on the Mac, Cmd+Down opens the item
     setup_files(win, left)
     key(win, Qt.Key.Key_Down, CTRL)
     key(win, Qt.Key.Key_Down, CTRL)
