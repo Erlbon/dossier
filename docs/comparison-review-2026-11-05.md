@@ -212,7 +212,7 @@ Worth knowing: the tree and Quick View, which you answered Later, are both thing
 ### 4. Measure big folders
 - **What:** a repeatable test of listing, sorting, marking and copying folders of 10,000 and 100,000 files, local and on the NAS, timed for Dossier, with Explorer, TC and DC alongside as yardsticks for speed only. The numbers go into the review.
 - **Why:** this review cannot say whether Dossier is slow or fast on big folders, because it was never measured. A commander that stalls on a big folder loses users as surely as one that loses files.
-- **Where:** a script in `tools\` (scratch folders in `C:\Temp\Claude`), and the slowness log for the window.
+- **Where:** a script in `tools\`, and the slowness log for the window.
 - **Effort:** medium. **Recommendation:** Yes.
 - **Measured (build 2026-11-05#13, `tools/time_big_folders.py`, the owner's laptop, local SSD, Defender on; files of 1 byte to 2 KB):**
 

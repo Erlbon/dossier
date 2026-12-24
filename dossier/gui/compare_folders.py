@@ -272,7 +272,7 @@ class CompareFoldersMixin:
         if any(op.kind is Kind.DELETE and op.to_trash for p in plans for op in p.ops):
             facts.append(f"Deleted items go to the {self._bin_name()}.")
         if summary.replaced:
-            facts.append("Replaced files are overwritten.")
+            facts.append(f"The older version of a replaced file goes to the {self._bin_name()}, if its drive has one.")
         facts += [w for p in plans for w in p.warnings][:8]             # what is deleted for good, first in each plan
         if facts:
             text += chr(10) * 2 + chr(10).join(facts)

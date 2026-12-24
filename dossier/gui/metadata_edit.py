@@ -31,9 +31,11 @@ class MetadataEditMixin:
             self.dialogs.info("Save Metadata", chr(10).join(["Nothing needs to be written."] + lines))
             return
         fields = sorted({c.label for i in writable for c in i.changes})
+        first = next(i.path for i in writable)
+        old = ("is deleted for good, because its drive has no recycle bin" if no_recycle_bin(first) else "goes to the recycle bin")
         text = (f"Change {', '.join(fields)} in {len(writable):,} file{'s' if len(writable) != 1 else ''}?{chr(10)}{chr(10)}"
-                "The new version of each file is made beside it and checked before it takes the old one's place; the old file goes to the "
-                "recycle bin. Everything else in the file (cover art, lyrics, other tags) stays as it is.")
+                "The new version of each file is made beside it and checked before it takes the old one's place; the old file "
+                f"{old}. Everything else in the file (cover art, lyrics, other tags) stays as it is.")
         if lines:
             text += f"{chr(10)}{chr(10)}Left out:{chr(10)}" + chr(10).join(lines)
         if self.dialogs.confirm("Save Metadata", text, "Save"):
