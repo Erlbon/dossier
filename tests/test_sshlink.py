@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -168,6 +169,16 @@ def test_a_refused_login_a_refused_connection_and_a_silent_server_become_plain_s
     make_fake_ssh(tmp_path, monkeypatch, "silent")
     with pytest.raises(sshlink.ConnectError):
         sshlink.connect(Connection("T", "h", "me"), "", str(tmp_path / "kh"), str(tmp_path / "ssh"), timeout=1)
+
+
+def test_what_ssh_said_last_is_waited_for(tmp_path, monkeypatch):
+    """Found by the Tests workflow, 2026-12-24: ssh had ended before its last words were read, so no password was asked for."""
+    real = sshlink._drain
+    monkeypatch.setattr(sshlink, "_drain", lambda stream, sink: (time.sleep(0.5), real(stream, sink)))
+    make_fake_ssh(tmp_path, monkeypatch, "deny")
+    with pytest.raises(sshlink.ConnectError, match="user name, the password or the key") as refused:
+        sshlink.connect(Connection("T", "h", "me"), "wrong", str(tmp_path / "kh"), str(tmp_path / "ssh"))
+    assert refused.value.kind == "auth"
 
 
 def test_the_scp_kind_asks_ssh_for_a_shell_not_for_the_sftp_service(monkeypatch):
