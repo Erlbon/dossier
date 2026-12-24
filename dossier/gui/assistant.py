@@ -84,9 +84,10 @@ class AssistantDialog(OwnedDialog):
         self.read_kb.setSuffix(" KB")
         self.read_kb.setValue(current.max_read_kb)
         self.unattended = QCheckBox("Let it carry out its own plans without asking (for when you are away from this computer)")
-        self.unattended.setToolTip("Never overwrites a file, never deletes for good (a delete on a server, network drive or USB stick still "
-                                   "needs your Run), stays inside the folders above, and lists everything it did. Works with this window "
-                                   "closed.")
+        self.unattended.setToolTip("It copies, moves and renames files and sends them to the recycle bin without asking you. Undo (Ctrl+Z) does "
+                                   "not cover this. It never overwrites a file, never deletes for good (a delete on a server, network drive "
+                                   "or USB stick still needs your Run), stays inside the folders above, and lists everything it did. It works "
+                                   "with this window closed.")
         self.unattended.setChecked(current.act_unattended)
         self.unattended.setEnabled(current.allow_file_changes)
         self.changes.toggled.connect(self.unattended.setEnabled)

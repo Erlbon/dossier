@@ -1,6 +1,6 @@
 # Code review, 2026-11-04 (build 2026-11-03#04, commit eb80478)
 
-A full read-only review, starting from the usability review of the same day (`C:\Temp\Claude\usability-review\05-dossier.md`). Five reviewers each took one area (file operations, freezes and tests, sharing/secrets/MCP, tag writer and Health, structure and docs), and Claude re-read the code behind the top findings. Nothing in the program was changed.
+A full read-only review, starting from the usability review of the same day. Five reviewers each took one area (file operations, freezes and tests, sharing/secrets/MCP, tag writer and Health, structure and docs), and Claude re-read the code behind the top findings. Nothing in the program was changed.
 
 - **Reproduced** means the failure was run and seen, against Dossier's own code in a scratch folder.
 - **By reading** means the code path was traced but not run.
@@ -44,7 +44,7 @@ Order: data loss and wrong files first, then security, then freezes, then correc
 | D12 | The "deleted permanently on a network drive" warning drops out of the summary after 8 other warnings; paste and drag-and-drop show no confirmation at all | `dossier/core/ops.py:138-142`, `dossier/gui/main_window.py:885-886`, `:984-990`, `dossier/gui/drop_handler.py:43-45` | By reading | S |
 | D13 | Move into Zip from a network drive says the originals go to the bin; they are deleted for good | `dossier/gui/zip_edit.py:99-100`, `:121-124` | By reading | S |
 | D14 | A case-only rename in a case-sensitive folder (WSL, or NTFS set case-sensitive) replaces the other file | `dossier/core/ops.py:450-453`, `dossier/core/vfs.py:182-187` | By reading | S |
-| D15 | F7, New File, paste-as-file and New Link write into the program's working folder while a panel's first listing is pending or has failed | `dossier/gui/main_window.py:1033` (and the other `fs.join(self.active.path, ...)`), `:1105` | Reproduced by accident (made `C:\Dev\dossier\newdir`) | S |
+| D15 | F7, New File, paste-as-file and New Link write into the program's working folder while a panel's first listing is pending or has failed | `dossier/gui/main_window.py:1033` (and the other `fs.join(self.active.path, ...)`), `:1105` | Reproduced by accident (made a folder `newdir` in the source folder) | S |
 | D16 | `FINISH_MOVE` compares sizes only, so a source changed in place after its copy loses that change | `dossier/core/ops.py:822-824` | By reading | S |
 | D17 | `dossier check --delete-junk` also deletes empty folders and dead links; links to an unplugged drive count as dead | `dossier/cli/commands.py:139`, `:470-471`, `dossier/core/health_rules.py:87` | By reading | S |
 
@@ -250,7 +250,7 @@ That should remove most of the "1 in 4".
 
 ## 6. The duplicate tag writer (usability finding 2)
 
-`dossier/core/metawrite.py` and `dossier/core/zipwrite.py` against `C:\Dev\cbzredactor\core\comicinfo.py` (with `cbz_file.py`, `zip_rewrite.py` and `zip_names.py`) and `C:\Dev\mp3redactor\core\tag_writer.py`. The bugs are D6, D7 and C1 to C4 above. These are the places where the two would write the same file differently:
+`dossier/core/metawrite.py` and `dossier/core/zipwrite.py` against CBZRedactor's `core/comicinfo.py` (with `cbz_file.py`, `zip_rewrite.py` and `zip_names.py`) and MP3Redactor's `core/tag_writer.py`. The bugs are D6, D7 and C1 to C4 above. These are the places where the two would write the same file differently:
 
 **ComicInfo.xml**
 

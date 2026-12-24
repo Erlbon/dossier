@@ -28,6 +28,7 @@ from redactor_common.core import audio_write, comicinfo_write
 from redactor_common.core.zip_rewrite import RewriteCancelled, RewriteError
 
 from . import zipwrite
+from .drives import no_recycle_bin
 from .platform import has_scheme
 from .progress import Cancelled, CancelToken, check
 
@@ -273,6 +274,13 @@ def _write_comic(path: str, changes: dict, cancel, trasher) -> None:
         raise zipwrite._write_error(e) from e
     except RewriteCancelled as e:
         raise Cancelled() from e
+
+
+def old_file_remover(trasher: Callable[[str], None]) -> Callable[[str], None]:
+    """What takes an old file away: ``trasher``, or a delete for good where its own drive has no recycle bin (a network drive, a USB stick)."""
+    def remove(path: str) -> None:
+        (os.remove if no_recycle_bin(path) else trasher)(path)
+    return remove
 
 
 def apply(items: Iterable[Item], cancel: Optional[CancelToken] = None, progress: Optional[Callable[[int, int], None]] = None,

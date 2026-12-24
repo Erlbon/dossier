@@ -207,7 +207,7 @@ The light integration of section 7, as recommended: a **Tailnet** section on the
 
 ## 18. Cloud services through rclone (2026-12-22, H7, cards 130-135 all as recommended)
 
-Built: `rclone://<remote>/path` is a file system behind the common interface (`core/rcloneclient.py` plugged into `SftpFileSystem`, as WebDAV and Google Drive are), so browse, copy, move, rename and delete use the one copy engine. The decision page was `C:\Temp\Claude\dossier-rclone\index.html`.
+Built: `rclone://<remote>/path` is a file system behind the common interface (`core/rcloneclient.py` plugged into `SftpFileSystem`, as WebDAV and Google Drive are), so browse, copy, move, rename and delete use the one copy engine.
 
 - **130A:** rclone is found on the PATH first, then in `tools` of the settings folder; on Windows the pinned release (1.76.1, 31 MB) is offered for download and kept only when its sha256 matches. Never bundled.
 - **131A:** Dossier's own rclone file (`rclone.conf` in the settings folder, never the owner's), encrypted by rclone, the key in the system's password store. Tokens rclone refreshes land in that file.

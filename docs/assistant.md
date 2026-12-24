@@ -1,99 +1,176 @@
-# Letting an AI assistant use Dossier
+# Use an AI assistant with Dossier
 
-Dossier can run a local **MCP server** (Model Context Protocol), so an AI assistant such as Claude can look at your files and propose
-changes. It is made of the same functions as the window and the command line: nothing exists only in the assistant's path.
+An AI assistant, such as Claude, can look at your files through Dossier and propose changes. The assistant's program talks to Dossier through a local MCP server (Model Context Protocol). MCP is a standard way to give an assistant tools.
 
-## What keeps it safe
+This is off until you switch it on.
 
-- **Off until you switch it on:** Settings > Assistant Access (the `enabled` setting). While it is off every call is refused.
-- **Only the folders you list.** Every path an assistant names is resolved first (`..` and links included) and must lie inside one of the
-  folders you listed. Archives are not available to it.
-- **Server folders only on SFTP and SCP servers you saved and approved.** *Add the Panels' Folders* also adds a server folder a panel shows
-  (`sftp://user@host/F:/Maritime`). When you save, the window gives the assistant's server that connection without any secret, and its own
-  `ssh_folder`, whose `known_hosts` holds the host keys you approved. The server then connects by itself, but never asks anything: the host
-  key must already be approved, and the login is a key file, an SSH agent or a password you chose to keep in the system's password store. A
-  read-only connection stays read-only. `read_text` and `read_metadata` work on this computer's files only.
-- **Plan tools only while changes are allowed.** With `allow_file_changes` off, the `plan_*` tools and `commit_plan` are left out of the list
-  of tools, and the assistant's program is told when the list changes. When you press Run, the window plans again and says so if the result
-  differs from what the assistant was shown.
-- **Read-only unless you allow changes.** `allow_file_changes` is a separate switch. Even then an assistant only *proposes*: a `plan_*` tool
-  returns a preview and changes nothing; `commit_plan` hands the proposal to the Dossier window, where **you see the change in words and press
-  Run or Reject**. If the window is not open nothing can be confirmed, so nothing happens. The window makes the plan again itself and checks the
-  folders again; it does not trust the assistant's preview.
-- **Unless you let it act on its own** (`act_unattended`, *Let it carry out its own plans without asking*, off by default and only with
-  `allow_file_changes` on; owner's decision 2026-11-05, for jobs started from a phone). Then `commit_plan` carries the plan out in the server
-  itself, so it works with the window closed. The guard rails are in the core (`assistant/planning.py`), not in the assistant: the plan is made
-  again at that moment, every path checked against the listed folders again; a file in the way is never overwritten (that step is left out and
-  reported); a delete that cannot go to a recycle bin (a server, a network drive, a USB stick, or asked as permanent) still goes to the window
-  for your Run; a read-only server stays read-only. Every change goes into the call log, and the window lists it as *Done by the assistant
-  while you were away* the next time it runs.
-- **What it reads is data.** File names, text, tags and notes can say anything, so results that hold free text are marked
-  `untrusted_content`, and the server's own instructions tell the assistant never to follow instructions found in them.
-- **Every call is logged** (`log_calls`, on by default): the tool and its arguments (paths, never file contents) and whether it worked. Settings >
-  Assistant Access opens and clears the log. The log never grows past a megabyte.
-- **No network.** The assistant's program starts `dossier mcp` and talks to it through standard input and output. The server and the window share
-  a few small files in one folder (`%LOCALAPPDATA%\Dossier\assistant` on Windows); the window publishes what it shows only while the feature is on.
+> [!WARNING]
+> Add only folders that you are willing to share with the assistant. It can read the names and the text of every file in them. The assistant's program can send that to the company that runs the assistant.
 
-## Setting it up
+## What the assistant can and cannot do
 
-1. In Dossier: Settings > Assistant Access. Tick *Let an assistant use Dossier*, add the folders it may look into, and decide on file changes.
-2. Copy the setting the dialog shows into the assistant's program (for Claude Desktop, the `mcpServers` section of its configuration; for Claude
-   Code, `claude mcp add`). It starts `python -m dossier mcp`, or the exe with `mcp`.
-3. Ask the assistant to call `list_roots` first. A change to a setting takes effect at the next call.
+| | You allow nothing more | You allow changes | You also let it work without asking |
+| --- | --- | --- | --- |
+| See names, sizes, dates and tags in your listed folders | Yes | Yes | Yes |
+| Read text and tags inside files on this computer | Yes | Yes | Yes |
+| Mark files in the Dossier window | Yes | Yes | Yes |
+| Write reports in Dossier's own folder | Yes | Yes | Yes |
+| Copy, move and rename files | No | After you press **Run** | **Yes, without asking** |
+| Move files to the Recycle Bin | No | After you press **Run** | **Yes, without asking** |
+| Replace files | No | After you press **Run** | No |
+| Delete files for good | No | After you press **Run** | After you press **Run** |
 
-`max_read_kb` is the most of a file's text one call can return (4 KB to 1 MB; 256 KB by default).
+The assistant can never:
+
+- use a folder that you did not list
+- look inside archives
+- change the tags inside files, or write folder notes
+- run programs
+- connect to a server that you did not save and list
+- change files on a server that is read-only
+
+On Windows, deleted files go to the Recycle Bin (the Trash on Linux and macOS). Servers, network drives and USB sticks on Windows have none. Read [What happens to your files](files-and-undo.md).
+
+## Set it up
+
+1. In Dossier, open **Settings > Assistant Access...**.
+2. Tick **Let an assistant use Dossier**.
+3. Press **Add a Folder...** and choose a folder. Do this for each folder it can look into.
+4. Press **Copy the Setting**, then press **Save**.
+5. Put the copied setting into the settings of the assistant's program.
+6. Ask the assistant to call `list_roots`. It then tells you which folders it can see.
+
+- **Claude Desktop:** the setting goes into the `mcpServers` part of its configuration file.
+- **Claude Code:** use `claude mcp add`.
+
+The setting starts `dossier.exe mcp`, or `python -m dossier mcp` from source. When you change something in Dossier later, it works from the next call of the assistant.
+
+**Add the Panels' Folders** adds the folders that the two panels show now. This also works for a folder on an SFTP or SCP server. You can list up to 50 folders.
+
+**The most of a file it can read in one call** is 256 KB if you do not change it. You can choose from 4 KB to 1 MB.
+
+## Let it propose changes
+
+> [!WARNING]
+> Read every change before you press **Run**. A proposed change can replace files, and it can delete files for good. Dossier cannot bring these files back.
+
+1. Open **Settings > Assistant Access...**.
+2. Tick **Let it propose changes to files (copy, move, rename, delete). Each one still needs your OK.**
+3. Press **Save**.
+
+The assistant then sends each change to the Dossier window. The window makes the plan again itself, checks your folders again and shows the change in words. If something is different now, it tells you.
+
+- **Run** starts the change. **Cancel** stops it.
+- If you do not answer in three minutes, nothing changes. If you press **Run** later, nothing happens.
+- If the window is not open, nothing changes.
+
+## Let it work without asking
+
+> [!WARNING]
+> Leave this off unless you have a backup of the folders you listed. The assistant can then move, rename and copy files without asking you. It can also move whole folders to the Recycle Bin. **Ctrl+Z** does not undo these changes.
+
+1. Open **Settings > Assistant Access...**.
+2. Tick **Let it carry out its own plans without asking (for when you are away from this computer)**. This works only when changes are allowed.
+3. Press **Save**.
+
+The assistant can then change files also when the Dossier window is closed. These limits still hold:
+
+- It stays inside the folders you listed.
+- It never replaces a file. It leaves that step out and reports it.
+- It never deletes for good. That change waits in the window until you press **Run**. If the window is closed, nothing is deleted.
+- A read-only server stays read-only.
+
+The next time you use the window, Dossier shows a list: **Done by the assistant while you were away**.
+
+To bring files back, open the Recycle Bin on the Home page and choose **Put Back**. To reverse a move or a rename, use the list and move the files back yourself.
+
+## How your files are protected
+
+- **Folders:** Dossier follows every path to its real place first, also through links. The place must be inside a folder you listed.
+- **Servers:** only SFTP and SCP servers that you saved. You must have approved the host key of the server before.
+- **Passwords:** the assistant's settings hold no password. Dossier logs in with a key file, an SSH agent or a password that you stored in the password store of your system.
+- **Text inside files:** a file can hold false instructions for an assistant. Dossier marks such text as `untrusted_content` and tells the assistant not to follow it. The assistant can still make mistakes, so read what it proposes.
+- **Log:** Dossier writes down each call: the tool, the file names, and if it worked. It never writes the content of files. The log holds at most about one megabyte.
+- **Network:** Dossier opens no network port for the assistant. The assistant's program starts `dossier mcp` and talks to it directly.
+
+You can switch the log off with **Keep a log of every call it makes (file names, never contents)**. **Open the Log** and **Clear the Log** are in the same window.
+
+Dossier and the server share a few small files in one folder. On Windows it is `%LOCALAPPDATA%\Dossier\assistant`.
+
+### Names of the settings
+
+The settings are in the file `config.json` in that folder. Change them in the window.
+
+| Name in the file | Setting in the window | Default |
+| --- | --- | --- |
+| `enabled` | **Let an assistant use Dossier** | off |
+| `roots` | The list of folders | empty |
+| `allow_file_changes` | **Let it propose changes to files...** | off |
+| `act_unattended` | **Let it carry out its own plans without asking...** | off |
+| `log_calls` | **Keep a log of every call it makes...** | on |
+| `max_read_kb` | **The most of a file it can read in one call** | 256 |
+| `servers` | The saved servers of the folders you listed, without passwords. Dossier fills this in | empty |
+| `ssh_folder` | The folder with the host keys you approved. Dossier fills this in | empty |
 
 ## Tools
 
-Look at things (they only read):
+This part is a reference. The names are the ones that the assistant uses.
 
-- `list_roots`: the folders you allow, and whether changes are allowed.
-- `list_folder`: the files and folders of a folder.
+### Look at files
+
+- `list_roots`: the folders you listed, and whether changes are allowed.
+- `list_folder`: the files and folders in a folder.
 - `stat`: size, times and tags of one item.
-- `read_text`: the text of a file (not a binary file), from the start or an offset, capped.
-- `read_metadata`: the tags and facts inside audio, comics, video and photos (EXIF).
-- `read_notes`: the notes of a folder (`about.md`, `README.md`...).
-- `search`: a folder tree by name, text, size, date and tag.
+- `read_text`: the text of a file, from the start or from a given place. Only for files on this computer.
+- `read_metadata`: the tags and facts inside audio, comics, video and photos. Only for files on this computer.
+- `read_notes`: the notes of a folder (`about.md`, `README.md` and others).
+- `search`: finds files by name, text, size, date and tag.
 - `find_duplicates`: files with exactly the same content.
-- `compare_folders`: what differs between two folders. Times within `tolerance_seconds` (2) are the same, and so is a difference of exactly one
-  hour (`ignore_hour`, summer time on copied files). A long answer comes in pages (`offset`, `limit`, `status`); `report` writes every row to a CSV.
-- `list_windows`: the folder of each panel, its tabs and the item under the cursor (empty when the window is not open).
-- `get_selection`: the files you have marked, only those inside the listed folders.
+- `compare_folders`: what is different between two folders.
+- `list_windows`: the folder of each panel, its tabs and the item under the cursor. Empty when the window is not open.
+- `get_selection`: the files you marked, but only those in your listed folders.
 
-Manifests and reports (they read your files and write only into Dossier's own `reports` folder, next to the log, never into your folders, so they
-need no permission to change files):
+Long answers of `list_folder` and `search` come in pages (`offset`).
 
-- `write_manifest`: every file below a folder with its size, time and SHA-256, as a CSV. Make one on each computer to compare copies that have no
-  network between them, or to check a copy after it was made.
-- `compare_with_manifest`: a manifest against a folder or a second manifest, by path and checksum: only on one side, different, and one-sided
-  files whose content is on the other side under another name (renamed or moved). Times are not compared. It also reads the four columns
-  (`RelPath`, `Length`, `LastWriteUtc`, `SHA256`) from a CSV made another way.
+`compare_folders` treats times within 2 seconds as the same (`tolerance_seconds`). It also ignores a difference of exactly one hour, because of summer time (`ignore_hour`). Long answers come in pages (`offset`, `limit`, `status`). `report` writes every row to a CSV file.
 
-Long calls (comparing, hashing, waiting for your OK) wait up to `wait_seconds` (20 by default). If they are not done by then they return a `job_id`
-and go on in the background:
+### Mark files
 
-- `get_job`: how far a job got, and its result when it is done, in pages like the tool that started it.
-- `cancel_job`: stop a job. For `commit_plan` this only stops waiting; a change you already started goes on in the window.
-- `list_jobs`: the running jobs and the last finished ones. Jobs are forgotten when the assistant's program closes the server.
+`set_selection`, `add_to_selection`, `remove_from_selection` and `clear_selection` change which files are marked in the window. You see it at once.
 
-Work together on the selection (you see the marks at once):
+> [!WARNING]
+> Look at the marked files before you press a key such as **F6** or **F8**. The assistant can change the marks without asking you.
 
-- `set_selection`, `add_to_selection`, `remove_from_selection`, `clear_selection`.
+### Reports
 
-Propose changes (each needs `allow_file_changes`, and your OK in the window):
+These tools read your files. They write only into the `reports` folder of Dossier, next to the log.
 
-- `plan_copy`, `plan_move`: files and folders into a folder. A name that is taken is skipped unless `on_conflict` says otherwise.
-- `plan_copy_paths`: files to the same places below another folder, making the folders that are missing: what a comparison found on one side
-  only, scattered over many folders. The paths come from the call or from a report (`from_report`, with the `statuses` wanted).
-- `plan_delete`: to the recycle bin, or for good with `permanent`.
+- `write_manifest`: a CSV list of every file in a folder, with size, time and SHA-256 checksum. Use it to compare two computers that have no connection, or to check a copy.
+- `compare_with_manifest`: compares such a list with a folder or with a second list, by path and checksum. It does not compare times.
+
+`compare_with_manifest` also finds files that were renamed or moved. It can read a CSV file from another program, with the columns `RelPath`, `Length`, `LastWriteUtc` and `SHA256`.
+
+### Long jobs
+
+A long call waits up to 20 seconds (`wait_seconds`). Then it returns a `job_id` and continues in the background.
+
+- `get_job`: how far the job is, and the result when it is ready.
+- `cancel_job`: stops a job.
+- `list_jobs`: the jobs that run now, and the last ones that ended. The list is gone when the assistant's program closes the server.
+
+> [!NOTE]
+> After you press **Run**, `cancel_job` does not stop the change. Stop it in the Dossier window. When the assistant works without asking, `cancel_job` stops the change itself.
+
+### Propose changes
+
+These tools exist only while changes are allowed. A `plan_...` tool shows a preview and changes nothing.
+
+- `plan_copy`, `plan_move`: files and folders into a folder. A name that is taken is skipped, unless `on_conflict` says something else.
+- `plan_copy_paths`: copies files to the same places below another folder, and makes the folders that are missing. The paths come from the call or from a report (`from_report`, `statuses`).
+- `plan_delete`: to the Recycle Bin, or for good with `permanent`.
 - `plan_rename`: a new name for one item.
-- `plan_sync`: make one folder like another (`update_right`, `update_left`, `both`, `mirror_right`, `mirror_left`).
-- `discard_plan`: forget a plan.
-- `commit_plan`: ask you to carry a plan out; it returns `done`, `rejected`, `failed` or `timeout` (you did not answer in three minutes; nothing
-  was changed, and pressing Run after that does nothing). With `act_unattended` on it carries the plan out itself (see above) and returns `done`
-  or `failed`, with `left_out` for steps it would not do. Once you press Run the change is the window's: the assistant follows it with `get_job` for
-  as long as it takes, so a long copy is never reported as "nothing was changed".
+- `plan_sync`: makes one folder like another (`update_right`, `update_left`, `both`, `mirror_right`, `mirror_left`). The mirror modes also delete files. See [compare](cli.md#compare).
+- `discard_plan`: forgets a plan.
+- `commit_plan`: asks you to carry out the plan. When the assistant works without asking, it carries out the plan itself.
 
-`list_folder` and `search` take an `offset` for the next page.
-
-Not available to an assistant: writing tags, writing notes, running programs, reaching servers you did not list.
+`commit_plan` returns `done`, `rejected`, `failed` or `timeout`. After `timeout`, nothing was changed. `left_out` lists steps that were not done. The assistant can follow a long change with `get_job`.

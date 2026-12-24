@@ -59,3 +59,15 @@ def test_tag_refuses_nonsense_and_names_what_could_not_be_changed(tmp_path, caps
 def test_fields_lists_both_kinds(capsys):
     code, out, _err = run(capsys, "tag", "--fields")
     assert code == 0 and "title" in out and "Series" in out and "tracknumber" in out
+
+
+def test_tag_asks_the_drive_of_each_file_whether_it_has_a_bin(tmp_path, capsys, bin_dir, monkeypatch):
+    from dossier.cli import tagging
+    from dossier.core import metawrite
+    for module in (tagging, metawrite):
+        monkeypatch.setattr(module, "no_recycle_bin", lambda path: "stick" in path)
+    here, stick = make_mp3(tmp_path / "a.mp3", title="Old"), make_mp3(tmp_path / "stick.mp3", title="Old")
+    code, _out, err = run(capsys, "tag", here, stick, "--set", "title=New")
+    assert code == 0 and "1 file" in err and "deleted for good" in err
+    assert easy(here)["title"] == easy(stick)["title"] == ["New"]
+    assert len(os.listdir(bin_dir)) == 1 and sorted(p.name for p in tmp_path.glob("*.mp3*")) == ["a.mp3", "stick.mp3"]

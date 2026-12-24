@@ -5,6 +5,7 @@ from __future__ import annotations
 from redactor_common.cli import EXIT_OK, EXIT_PARTIAL, CliError
 
 from ..core import metawrite as mw
+from ..core.drives import no_recycle_bin
 from .helpers import need_paths
 
 ALIASES = {"year": "date", "track": "tracknumber", "disc": "discnumber", "album-artist": "albumartist", "language": "LanguageISO",
@@ -78,7 +79,10 @@ def cmd_tag(args, out, fs) -> int:
         out.line(f"{todo:,} file{'s' if todo != 1 else ''} would change (nothing was done: --dry-run)")
         out.finish({"command": "tag", "dry_run": True, "files": todo})
         return code
-    result = mw.apply(items, trasher=commands.default_trash)
+    lost = sum(1 for i in items if i.writable and no_recycle_bin(i.path))
+    if lost:
+        out.warn(f"no recycle bin for {lost:,} file{'s' if lost != 1 else ''}: the old version is deleted for good")
+    result = mw.apply(items, trasher=mw.old_file_remover(commands.default_trash))
     for path, why in result.failed:
         out.error(f"{path}: {why}")
     out.line(f"changed {result.done:,} file{'s' if result.done != 1 else ''}" + (f", {len(result.failed)} failed" if result.failed else ""))
