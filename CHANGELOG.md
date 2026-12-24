@@ -4,7 +4,11 @@ Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check
 
 ## 2026-12-24#01 -- Clearer words about deleted and replaced files
 
-Only texts and pages changed; Dossier works as before.
+- **`check --fix --delete-junk`** no longer deletes for good where there is no recycle bin. It stops and changes nothing, unless you add
+  the new option `--permanent`, as with `dups --delete`.
+- **`check --fix`** stopped with an error when a new name was taken. Now it leaves that file alone, says so, and fixes the rest.
+- **Tags:** Dossier looks at the drive of each file to see where the old version goes. Before, Save Metadata looked only at the first
+  file, and `tag` always used the recycle bin, also where there is none. `tag` now says when an old version is deleted for good.
 - **Command line help** says what `--permanent`, `--on-conflict`, `--sync`, `--delete-junk` and `tag` do to files, also on drives
   without a recycle bin. The old text said that everything goes to the recycle bin.
 - **The questions** for names that are taken, for Synchronize and for Save Metadata say where the old file goes.

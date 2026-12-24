@@ -31,8 +31,9 @@ class MetadataEditMixin:
             self.dialogs.info("Save Metadata", chr(10).join(["Nothing needs to be written."] + lines))
             return
         fields = sorted({c.label for i in writable for c in i.changes})
-        first = next(i.path for i in writable)
-        old = ("is deleted for good, because its drive has no recycle bin" if no_recycle_bin(first) else "goes to the recycle bin")
+        lost = sum(1 for i in writable if no_recycle_bin(i.path))
+        old = ("goes to the recycle bin" if not lost else "is deleted for good, because its drive has no recycle bin" if lost == len(writable)
+               else f"goes to the recycle bin, or is deleted for good if its drive has none ({lost:,} of {len(writable):,} files)")
         text = (f"Change {', '.join(fields)} in {len(writable):,} file{'s' if len(writable) != 1 else ''}?{chr(10)}{chr(10)}"
                 "The new version of each file is made beside it and checked before it takes the old one's place; the old file "
                 f"{old}. Everything else in the file (cover art, lyrics, other tags) stays as it is.")
@@ -42,8 +43,7 @@ class MetadataEditMixin:
             self._write_metadata(items)
 
     def _write_metadata(self, items: list) -> None:
-        first = next((i.path for i in items if i.writable), "")
-        trasher = os.remove if no_recycle_bin(first) else (self.trasher or default_trash)     # a network drive or a USB stick has no recycle bin
+        trasher = metawrite.old_file_remover(self.trasher or default_trash)
 
         def work(progress, cancel):
             return metawrite.apply(items, cancel, progress, trasher)

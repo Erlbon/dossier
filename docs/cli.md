@@ -24,9 +24,10 @@ On Windows, deleted and replaced files go to the Recycle Bin (the Trash on Linux
 | `compare --sync mirror_... --permanent` | Deleted and replaced files go to the Recycle Bin | **Gone for good** |
 | `copy` or `move` with `--on-conflict overwrite` or `newer` | The old file goes to the Recycle Bin | **The old file is gone for good**, with only a warning |
 | `compare --sync` (all modes) | A replaced file goes to the Recycle Bin | **A replaced file is gone for good**, with only a warning |
-| `check --fix --delete-junk` | Junk files go to the Recycle Bin | **Gone for good**, with only a warning |
+| `check --fix --delete-junk` | Junk files go to the Recycle Bin | Nothing is deleted, and the command stops |
+| `check --fix --delete-junk --permanent` | Junk files go to the Recycle Bin | **Gone for good** |
 
-So `--permanent` does not mean the same everywhere. With `delete` it deletes everything you name for good. With `dups` and `compare` it only allows deletes where there is no Recycle Bin.
+So `--permanent` does not mean the same everywhere. With `delete` it deletes everything you name for good. With `dups`, `compare` and `check` it only allows deletes where there is no Recycle Bin.
 
 Read [What happens to your files](files-and-undo.md) for the same facts about the window.
 
@@ -237,11 +238,11 @@ If `link` is a folder that exists, the new link goes into that folder and gets t
 ### check
 
 > [!WARNING]
-> Run `check` without `--fix` first, then with `--fix --dry-run`. `--fix` renames, moves or deletes files without a question. On a drive without a Recycle Bin, `--delete-junk` deletes for good, and it does not ask for `--permanent`.
+> Run `check` without `--fix` first, then with `--fix --dry-run`. `--fix` renames, moves or deletes files without a question.
 
 ```
 dossier check folder... [--deep] [--only RULE] [--list]
-             [--fix [--delete-junk | --quarantine [--quarantine-folder FOLDER]]] [--dry-run]
+             [--fix [--delete-junk [--permanent] | --quarantine [--quarantine-folder FOLDER]]] [--dry-run]
 ```
 
 This looks for files with problems. It changes nothing unless you add `--fix`. It finds:
@@ -261,8 +262,8 @@ Each problem is an error, a warning or a note. With errors or warnings the exit 
 
 `--fix` does one of these three things:
 
-- **`--fix`** alone renames files with bad names.
-- **`--fix --delete-junk`** deletes only the junk files. Use the Health window for empty folders and broken links.
+- **`--fix`** alone renames files with bad names. If the new name is taken, the file is left alone and named in a warning.
+- **`--fix --delete-junk`** deletes only the junk files. Where there is no Recycle Bin, it deletes nothing unless you add `--permanent`. Then the files are gone for good. Use the Health window for empty folders and broken links.
 - **`--fix --quarantine`** moves empty files and damaged zips into a quarantine folder. That is `<drive>:/Temp/Quarantine` on each drive, or the folder you give with `--quarantine-folder`. Files keep their folder path there, so you can put them back.
 
 ## Windows: Open with

@@ -217,7 +217,7 @@ New menu entries follow CLAUDE.md "Menus" and `tests/test_menu_rules.py`. In par
 
 The owner, 2026-11-05: "we might want to let the MCP actually do things remotely if it is checked in settings. I needed that functionality today." He chose both parts below (option C), A first, then B.
 
-**The real job (the owner, same day):** "I wanted to copy d:\erlend\maritime from erbo2 to homeserver3", "while on my phone on the train". So:
+**The real job (the owner, same day):** "I wanted to copy a folder from my PC to my home server", "while on my phone on the train". So:
 - the assistant talks to `dossier mcp` on erbo2, where the folder is a local disk;
 - the target is an SFTP folder on Homeserver3, listed as an assistant root;
 - the owner is on the phone, so nobody can press Run in erbo2's window.
