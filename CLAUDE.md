@@ -86,6 +86,9 @@ without asking.
   (scheme `roda`) that wears the theme in Roda's `%LOCALAPPDATA%\Roda\settings.json` (`Theme`) and watches the file, so
   Dossier changes when Roda does. Read only (`core/roda.py`). Glass maps to Dark (frost stays Dossier's switch); no Roda or a
   theme of the user's own falls back to Follow System. Greyed out where Roda has never run.
+- **The folder you are in, for Roda (Roda's card 4254A; built in 2026-12-25#01):** the active panel's folder goes into `dossier.ini`
+  as `panel/current` whenever it changes, not only at closing. Roda reads it and offers the folder beside other programs' Open and
+  Save boxes. Do not rename the key without changing Roda (`DialogFolders.cs`).
 - **108A:** in the Metal pair the current tab and its address field are the steel highlight; the other tabs are raised grey
   metal, not blue. Light and Dark keep gold and blue.
 - **109A:** in the Metal pair the menu bar, tools bar, tab row, column headers, push buttons, command row, function keys and
