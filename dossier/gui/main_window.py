@@ -292,6 +292,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
             panel.package_hook = lambda path: self._open_with_system(path)      # looked up when used: a test swaps the seam
             panel.backspace_hook = self._backspace_edits_command
             panel.folder_changed.connect(lambda _p: self._update_prompt())
+            panel.folder_changed.connect(lambda _p: self._note_folder())
             panel.folder_changed.connect(lambda _p: self._update_title())
             panel.folder_changed.connect(self._remember_sizes)
             panel.message.connect(self._say)
@@ -432,6 +433,7 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         self.right.set_active(panel is self.right)
         if hasattr(self, "prompt"):
             self._update_prompt()
+        self._note_folder()
         self._update_title()
         self.update_layout_label()
         self.update_rules_label()
@@ -787,6 +789,11 @@ class MainWindow(WinpeMaximizeMixin, FileAssociationsMixin, SidebarMixin,TypingM
         text = self.active.path
         metrics = self.prompt.fontMetrics()
         self.prompt.setText(metrics.elidedText(text, Qt.TextElideMode.ElideMiddle, 360) + ">")
+
+    def _note_folder(self) -> None:
+        """The folder you are in goes into the settings file at once, not only at closing: Roda offers it beside other programs' Open
+        and Save boxes (Roda's card 4254A)."""
+        self.settings.setValue("panel/current", self.active.path)
 
     def _space_pressed(self) -> None:
         if self._jumping():                            # a space inside a name being typed
