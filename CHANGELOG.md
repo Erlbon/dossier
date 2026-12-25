@@ -2,6 +2,11 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-25#01 -- Roda knows which folder you are in
+
+- **Dossier** writes the folder you are in to its settings file each time you go to another folder or panel. Before, it did so only when it
+  closed. Roda reads it, to offer that folder beside the Open and Save boxes of other programs.
+
 ## 2026-12-24#03 -- Pause holds new operations too
 
 - **Pause:** an operation that you add while the queue is paused does nothing until you resume. Before, it began first and was paused a moment

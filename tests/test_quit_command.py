@@ -8,6 +8,7 @@ import pytest
 
 pytest.importorskip("PyQt6")
 
+from PyQt6.QtCore import QSettings  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 from dossier.core.version import APP_VERSION  # noqa: E402
@@ -63,6 +64,20 @@ def test_the_window_closes_saving_its_panels_but_not_over_unsaved_notepad_text(w
     answers = Q.quit_running(win.settings.fileName(), close_ms=10000)
     assert [(a["kind"], a["closing"], a["gone"]) for a in answers] == [("window", True, True)]
     assert not win.isVisible() and win.settings.value("panel/left") == str(left)              # closed as Ctrl+Q does, panels kept
+
+
+def test_the_folder_you_are_in_is_in_the_settings_file_before_the_window_closes(world):
+    """Roda reads it there, beside other programs' Open and Save boxes."""
+    win, _d, left, right, _tmp = world
+    (left / "Skjema æøå").mkdir()
+
+    def written():                                       # from the file, not from this window's settings
+        return QSettings(win.settings.fileName(), QSettings.Format.IniFormat).value("panel/current")
+
+    win.left.set_folder(str(left / "Skjema æøå"))
+    pump(win, lambda: written() == str(left / "Skjema æøå"))
+    win.switch_panel()
+    pump(win, lambda: written() == str(right))
 
 
 def test_dossier_quit_exit_and_dash_dash_quit_never_start_a_window(app, tmp_path, monkeypatch, capsys):
