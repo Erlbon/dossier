@@ -123,3 +123,21 @@ def test_broken_hostile_and_foreign_files_are_errors_in_words(tmp_path):
     word = os.path.join(os.path.dirname(__file__), "data", "word97.doc")
     with pytest.raises(DocumentError, match="not an Excel workbook"):
         osh.xls_sheets(word)
+
+
+def test_a_tiny_workbook_cannot_fill_the_memory_through_its_tabs(tmp_path, monkeypatch):
+    monkeypatch.setattr(osh, "MAX_PLACES", 1000)
+    far = '<row r="1"><c r="A1"><v>1</v></c></row><row r="60"><c r="J60"><v>2</v></c></row>'       # 60 x 10 places for two cells
+    book = osh.read_workbook(make_xlsx(tmp_path / "far.xlsx", [("A", far), ("B", far), ("C", far)]))
+    assert [(len(s.rows), s.cut) for s in book.sheets] == [(60, False), (40, True), (0, True)]
+    one = "".join(f'<row r="{r}"><c r="A{r}"><v>1</v></c></row>' for r in range(1, 2001))
+    path = make_xlsx(tmp_path / "same.xlsx", [("A", one)])
+    tabs = "".join(f'<sheet name="s{i}" r:id="rId1"/>' for i in range(1000))                          # every tab names the same sheet
+    with zipfile.ZipFile(path) as z:
+        parts = {n: z.read(n) for n in z.namelist()}
+    parts["xl/workbook.xml"] = f"<workbook {S} {R}><sheets>{tabs}</sheets></workbook>"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, text in parts.items():
+            z.writestr(name, text)
+    with pytest.raises(DocumentError, match="too big"):
+        osh.read_workbook(path)
