@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 from xml.etree import ElementTree as ET
 
-from .officedoc import MAX_XML, OLE_MAGIC, PROLOG, ZIP_MAGIC, Compound, DocumentError, _xml, unsafe_xml
+from .officedoc import MAX_XML, OLE_MAGIC, PROLOG, ZIP_MAGIC, Compound, DocumentError, OfficeZip, _xml, unsafe_xml
 from .textview import SAMPLE, detect_encoding, looks_binary
 
 XLS_EXTENSIONS = (".xls", ".xlt")
@@ -28,6 +28,7 @@ ODS_EXTENSIONS = (".ods", ".ots")
 MAX_ROWS = 20000
 MAX_COLS = 256
 MAX_CELLS = 1_000_000
+MAX_PLACES = 20_000_000                            # filled and empty places of all sheets together: one far cell makes 5 million
 
 
 @dataclass
@@ -113,7 +114,7 @@ _QUOTED = re.compile(r'"[^"]*"|\\.|_.|\*.|\[[^\]]*\]')
 
 def format_kind(code: str) -> str:
     """``date``, ``percent`` or an empty string for an Excel number format code."""
-    bare = _QUOTED.sub("", code.split(";")[0]).lower()
+    bare = _QUOTED.sub("", code[:1000].split(";")[0]).lower()          # Excel allows 255 characters
     if bare == "general":
         return ""
     if re.search(r"[dmyhs]", bare):
@@ -164,10 +165,11 @@ def value_text(value: float, kind: str, date1904: bool) -> str:
 class _Grid:
     """Cells put in by row and column (0-based), handed out as rows of equal width; the limits are kept here."""
 
-    def __init__(self, budget: list) -> None:
+    def __init__(self, budget: list, places: Optional[list] = None) -> None:
         self.cells: dict = {}
         self.cut = False
         self.budget = budget                       # [cells left for the whole workbook], shared by its sheets
+        self.places = places or [MAX_PLACES]       # [places left for the whole workbook], shared the same way
 
     def put(self, row: int, col: int, text: str) -> None:
         if text == "":
@@ -184,9 +186,13 @@ class _Grid:
             return []
         height = max(r for r, _ in self.cells) + 1
         width = max(c for _, c in self.cells) + 1
+        if height * width > self.places[0]:
+            height, self.cut = self.places[0] // width, True
+        self.places[0] -= height * width
         out = [[""] * width for _ in range(height)]
         for (r, c), text in self.cells.items():
-            out[r][c] = text
+            if r < height:
+                out[r][c] = text
         return out
 
 
@@ -194,7 +200,7 @@ class _Grid:
 S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
-_REF = re.compile(r"([A-Z]+)(\d+)")
+_REF = re.compile(r"([A-Z]{1,3})(\d+)")
 
 
 def _column(letters: str) -> int:
@@ -227,7 +233,7 @@ def _target(base: str, target: str) -> str:
 
 def xlsx_sheets(path: str) -> list:
     try:
-        with zipfile.ZipFile(path) as z:
+        with OfficeZip(path) as z:
             book = _xml(z, "xl/workbook.xml")
             if book is None:
                 raise DocumentError("This zip file is not an Excel workbook")
@@ -244,14 +250,14 @@ def xlsx_sheets(path: str) -> list:
             if sst is not None:
                 strings = [_rich_text(si) for si in sst.iter(S + "si")]
             kinds = _xlsx_style_kinds(_xml(z, "xl/styles.xml"))
-            budget = [MAX_CELLS]
+            budget, places = [MAX_CELLS], [MAX_PLACES]
             sheets = []
             for sh in book.iter(S + "sheet"):
                 target = targets.get(sh.get(REL + "id", ""))
                 if not target:
                     continue                                  # a chart sheet or a dialog sheet: no cells
                 sheet = Sheet(sh.get("name", "?"), hidden=sh.get("state", "visible") != "visible")
-                grid = _Grid(budget)
+                grid = _Grid(budget, places)
                 _xlsx_cells(z, target, strings, kinds, date1904, grid)
                 sheet.rows, sheet.cut = grid.rows(), grid.cut
                 sheets.append(sheet)
@@ -281,7 +287,7 @@ def _xlsx_style_kinds(styles: Optional[ET.Element]) -> list:
     return kinds
 
 
-def _xlsx_cells(z: zipfile.ZipFile, name: str, strings: list, kinds: list, date1904: bool, grid: _Grid) -> None:
+def _xlsx_cells(z: OfficeZip, name: str, strings: list, kinds: list, date1904: bool, grid: _Grid) -> None:
     try:
         info = z.getinfo(name)
     except KeyError:
@@ -292,8 +298,8 @@ def _xlsx_cells(z: zipfile.ZipFile, name: str, strings: list, kinds: list, date1
     with z.open(info) as f:
         if unsafe_xml(f.read(PROLOG)):
             raise DocumentError("The workbook has a construct Excel does not write; not read")
-    next_row = 0
-    with z.open(info) as f:
+        z.count_tags(f)
+        next_row = 0
         try:
             for _event, el in ET.iterparse(f, events=("end",)):
                 if el.tag == S + "row":
@@ -485,14 +491,17 @@ def _biff8(data: bytes) -> list:
             kinds.append(format_kind(formats[fid]))
         else:
             kinds.append("date" if fid in DATE_FORMAT_IDS else "percent" if fid in PERCENT_FORMAT_IDS else "")
-    budget = [MAX_CELLS]
+    budget, places = [MAX_CELLS], [MAX_PLACES]
     sheets = []
+    read = 0
     for pos, name, hidden, kind in bound:
         if kind != 0:
             continue                                       # a chart, a macro sheet or a module: no cells
         sheet = Sheet(name, hidden=hidden)
-        grid = _Grid(budget)
-        _biff8_cells(data, pos, sst, kinds, date1904, grid)
+        grid = _Grid(budget, places)
+        read += _biff8_cells(data, pos, sst, kinds, date1904, grid)
+        if read > 10 * len(data):                          # sheets do not share records; a crafted file names one a thousand times
+            raise DocumentError("The workbook is damaged: its sheets overlap")
         sheet.rows, sheet.cut = grid.rows(), grid.cut
         sheets.append(sheet)
     return sheets
@@ -505,20 +514,22 @@ def _globals(data: bytes):
             return
 
 
-def _biff8_cells(data: bytes, start: int, sst: list, kinds: list, date1904: bool, grid: _Grid) -> None:
+def _biff8_cells(data: bytes, start: int, sst: list, kinds: list, date1904: bool, grid: _Grid) -> int:
+    """Put the sheet's cells in ``grid``; returns how many bytes of ``data`` were read."""
     def kind(xf: int) -> str:
         return kinds[xf] if xf < len(kinds) else ""
 
     pending = None                                         # a formula whose string result follows in a STRING record
     first = True
-    for rid, b, _pos in _records(data, start):
+    pos = start
+    for rid, b, pos in _records(data, start):
         if first:
             first = False
             if rid != 0x0809:
-                return                                     # the sheet's offset does not point at a BOF: nothing to read
+                break                                      # the sheet's offset does not point at a BOF: nothing to read
             continue
         if rid == 0x000A:
-            return
+            break
         if rid == 0x00FD and len(b) >= 10:                 # LABELSST
             row, col, _xf, i = struct.unpack_from("<HHHI", b, 0)
             grid.put(row, col, sst[i] if i < len(sst) else "")
@@ -554,6 +565,7 @@ def _biff8_cells(data: bytes, start: int, sst: list, kinds: list, date1904: bool
         elif rid in (0x0204, 0x00D6) and len(b) >= 9:      # LABEL, RSTRING (older writers)
             row, col = struct.unpack_from("<HH", b, 0)
             grid.put(row, col, _unicode(b, 6))
+    return pos - start
 
 
 # .ods (OpenDocument) ---------------------------------------------------------------------------------------------------------------
@@ -612,17 +624,14 @@ def _ods_value(cell: ET.Element, cell_kinds: "_Lookup") -> str:
 
 def ods_sheets(path: str) -> list:
     try:
-        with zipfile.ZipFile(path) as z:
+        with OfficeZip(path) as z:
             try:
                 info = z.getinfo("content.xml")
             except KeyError:
                 raise DocumentError("This zip file is not a spreadsheet") from None
             if info.file_size > MAX_XML * 4:
                 raise DocumentError("The spreadsheet is too big to show")
-            with z.open(info) as f:
-                if unsafe_xml(f.read(PROLOG)):
-                    raise DocumentError("The spreadsheet has a construct LibreOffice does not write; not read")
-            budget = [MAX_CELLS]
+            budget, places = [MAX_CELLS], [MAX_PLACES]
             sheets: list = []
             grid: Optional[_Grid] = None
             row = 0
@@ -637,12 +646,15 @@ def ods_sheets(path: str) -> list:
                     cell_data[el.get(STYLE + "name", "")] = el.get(STYLE + "data-style-name")
             cell_kinds = _Lookup(cell_data, data_kinds)
             with z.open(info) as f:
+                if unsafe_xml(f.read(PROLOG)):
+                    raise DocumentError("The spreadsheet has a construct LibreOffice does not write; not read")
+                z.count_tags(f)
                 for event, el in ET.iterparse(f, events=("start", "end")):
                     if event == "start":
                         if el.tag == TABLE + "table":
                             sheets.append(Sheet(el.get(TABLE + "name", "?"),
                                                 hidden=el.get(TABLE + "style-name", "") in hidden_tables))
-                            grid, row = _Grid(budget), 0
+                            grid, row = _Grid(budget, places), 0
                         continue
                     if el.tag in _DATA_STYLE_KINDS:
                         data_kinds[el.get(STYLE + "name", "")] = _DATA_STYLE_KINDS[el.tag]
@@ -656,17 +668,18 @@ def ods_sheets(path: str) -> list:
                                 hidden_tables.add(name)
                     if el.tag == TABLE + "table-row" and grid is not None:
                         rows = _repeat(el, "number-rows-repeated")
-                        values = []
+                        values, col = {}, 0                # column -> text; one past the limits is kept, so the sheet says it is cut
                         for cell in el:
                             if cell.tag in (TABLE + "table-cell", TABLE + "covered-table-cell"):
-                                values.append((_ods_value(cell, cell_kinds), _repeat(cell, "number-columns-repeated")))
-                        if any(v for v, _ in values):
-                            for r in range(min(rows, MAX_ROWS + 1)):
-                                col = 0
-                                for text, times in values:
-                                    for _ in range(min(times, MAX_COLS + 1)):
-                                        grid.put(row + r, col, text)
-                                        col += 1
+                                text, end = _ods_value(cell, cell_kinds), col + _repeat(cell, "number-columns-repeated")
+                                if text:
+                                    values.update((c, text) for c in range(min(col, MAX_COLS), min(end, MAX_COLS + 1)))
+                                col = end
+                        for r in range(min(row, MAX_ROWS), min(row + rows, MAX_ROWS + 1)) if values else ():
+                            for c, text in values.items():
+                                grid.put(r, c, text)
+                            if grid.cut and budget[0] <= 0:
+                                break
                         row += rows
                         el.clear()
                     elif el.tag == TABLE + "table" and grid is not None:

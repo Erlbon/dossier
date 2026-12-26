@@ -15,7 +15,8 @@ from typing import Optional
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
-from .officedoc import MAX_XML, Chapter, Document, DocumentError, _xml, block, join_markdown, md_table, render_segments
+from .officedoc import (MAX_XML, Chapter, Document, DocumentError, OfficeZip, _xml, block, join_markdown, md_table,
+                        render_segments)
 
 # OpenDocument text ---------------------------------------------------------------------------------------------------------------
 OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
@@ -51,7 +52,7 @@ def _odt_segments(el: ET.Element, emphasis: dict, bold: bool = False, italic: bo
         if child.tag in _SKIP_ODT:
             pass
         elif child.tag == TEXT + "s":
-            out.append((" " * int(child.get(TEXT + "c", "1") or 1), bold, italic))
+            out.append((" " * min(int(child.get(TEXT + "c", "1") or 1), 500), bold, italic))
         elif child.tag == TEXT + "tab":
             out.append(("\t", False, False))
         elif child.tag == TEXT + "line-break":
@@ -100,7 +101,7 @@ def _odt_blocks(parent: ET.Element, emphasis: dict, md: list, plain: list, liste
 
 def odt_document(path: str) -> Document:
     try:
-        with zipfile.ZipFile(path) as z:
+        with OfficeZip(path) as z:
             content = _xml(z, "content.xml")
             if content is None:
                 raise DocumentError("This zip file is not an OpenDocument text")
@@ -126,7 +127,8 @@ _RTF_SKIP = {b"fonttbl", b"colortbl", b"stylesheet", b"info", b"pict", b"object"
 _RTF_SYMBOLS = {b"emdash": "\u2014", b"endash": "\u2013", b"bullet": "\u2022", b"lquote": "\u2018", b"rquote": "\u2019",
                 b"ldblquote": "\u201c", b"rdblquote": "\u201d", b"emspace": " ", b"enspace": " ", b"qmspace": " "}
 MAX_RTF = 64 * 1024 * 1024
-_RTF_FONT = re.compile(rb"\\f(\d+)(?:\\[a-z]+-?\d* ?)*?\\fcharset(\d+)")
+# At most 20 control words between the two (Word writes two or three): without a limit a file full of \f1 takes minutes
+_RTF_FONT = re.compile(rb"\\f(\d+)(?:\\[a-z]+-?\d* ?){0,20}?\\fcharset(\d+)")
 # \fcharset -> code page (Word writes Greek, Cyrillic and the rest as bytes in the font's own code page, not as \uN)
 _CHARSETS = {2: "latin-1", 77: "mac_roman", 128: "cp932", 129: "cp949", 134: "cp936", 136: "cp950", 161: "cp1253", 162: "cp1254",
              163: "cp1258", 177: "cp1255", 178: "cp1256", 186: "cp1257", 204: "cp1251", 222: "cp874", 238: "cp1250"}
@@ -264,7 +266,7 @@ R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 PKG = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 
 
-def _rels(z: zipfile.ZipFile, part: str) -> dict:
+def _rels(z: OfficeZip, part: str) -> dict:
     """Relationship id -> (type, target part) for ``part``."""
     folder, name = posixpath.split(part)
     root = _xml(z, posixpath.join(folder, "_rels", name + ".rels"))
@@ -327,7 +329,7 @@ def pptx_document(path: str) -> Document:
     md: list = []
     plain: list = []
     try:
-        with zipfile.ZipFile(path) as z:
+        with OfficeZip(path) as z:
             pres = _xml(z, "ppt/presentation.xml")
             if pres is None:
                 raise DocumentError("This zip file is not a presentation")
@@ -471,14 +473,16 @@ class _Chapter(HTMLParser):
         self.flush()
 
 
-def _read_member(z: zipfile.ZipFile, name: str) -> bytes:
+def _read_member(z: OfficeZip, name: str) -> bytes:
     info = z.getinfo(name)
     if info.file_size > MAX_XML:
         raise DocumentError("A chapter is too big to show")
-    return z.read(info)
+    with z.open(info) as f:
+        z.count_tags(f)
+        return f.read()
 
 
-def _toc_titles(z: zipfile.ZipFile, opf_dir: str, manifest: dict, opf: ET.Element) -> dict:
+def _toc_titles(z: OfficeZip, opf_dir: str, manifest: dict, opf: ET.Element) -> dict:
     """Chapter file -> title, from the EPUB 3 navigation document or the EPUB 2 NCX."""
     titles: dict = {}
     nav = next((href for href, kind, props in manifest.values() if "nav" in props.split()), None)
@@ -523,7 +527,7 @@ def _toc_titles(z: zipfile.ZipFile, opf_dir: str, manifest: dict, opf: ET.Elemen
 
 def epub_document(path: str) -> Document:
     try:
-        with zipfile.ZipFile(path) as z:
+        with OfficeZip(path) as z:
             names = set(z.namelist())
             if "META-INF/encryption.xml" in names:
                 enc = _read_member(z, "META-INF/encryption.xml")

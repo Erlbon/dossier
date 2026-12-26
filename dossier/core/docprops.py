@@ -16,7 +16,7 @@ import struct
 import zipfile
 
 from .forensic import filetime
-from .officedoc import OLE_MAGIC, ZIP_MAGIC, Compound, DocumentError, _xml
+from .officedoc import OLE_MAGIC, ZIP_MAGIC, Compound, DocumentError, OfficeZip, _xml
 
 CP = "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}"
 DC = "{http://purl.org/dc/elements/1.1/}"
@@ -36,7 +36,7 @@ def properties(path: str) -> list:
         if head.startswith(b"{\\rt"):
             return _rtf(path)
         if head.startswith(ZIP_MAGIC):
-            with zipfile.ZipFile(path) as z:
+            with OfficeZip(path) as z:
                 names = set(z.namelist())
                 if "docProps/core.xml" in names or "docProps/app.xml" in names:
                     return _ooxml(z)
@@ -68,7 +68,7 @@ def _text(root, tag: str) -> str:
     return (el.text or "").strip() if el is not None else ""
 
 
-def _ooxml(z: zipfile.ZipFile) -> list:
+def _ooxml(z: OfficeZip) -> list:
     core = _xml(z, "docProps/core.xml")
     app = _xml(z, "docProps/app.xml")
     total = _text(app, EP + "TotalTime")
@@ -96,7 +96,7 @@ def _duration(text: str) -> str:
     return _minutes(days * 1440 + hours * 60 + mins) or ("under a minute" if m.group(4) else "")
 
 
-def _odf(z: zipfile.ZipFile) -> list:
+def _odf(z: OfficeZip) -> list:
     meta = _xml(z, "meta.xml")
     m = meta.find(OFFICE + "meta") if meta is not None else None
     stats = m.find(META + "document-statistic") if m is not None else None
@@ -115,7 +115,7 @@ def _odf(z: zipfile.ZipFile) -> list:
     return [(k, v) for k, v in rows if v]
 
 
-def _epub(z: zipfile.ZipFile) -> list:
+def _epub(z: OfficeZip) -> list:
     container = _xml(z, "META-INF/container.xml")
     opf_path = next((e.get("full-path") for e in (container.iter() if container is not None else [])
                      if e.tag.endswith("rootfile") and e.get("full-path")), "")

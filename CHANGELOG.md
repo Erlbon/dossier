@@ -2,6 +2,14 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-26#01 -- Small documents that froze Dossier or filled the memory
+
+- **RTF:** a small, specially made RTF file could freeze the whole program for minutes. It now opens at once.
+- **Word, Excel, PowerPoint, OpenDocument and EPUB:** a tiny, specially made file could use gigabytes of memory or take minutes. Dossier now
+  says that such a document is too big to show, nested too deep or damaged, or shows the first part of it.
+- **Still slow:** a specially made Word file or book just under the new limits can take up to a minute or several hundred MB. The window
+  does not freeze, but that viewer reads no other file until it is done.
+
 ## 2026-12-25#01 -- Roda knows which folder you are in
 
 - **Dossier** writes the folder you are in to its settings file each time you go to another folder or panel. Before, it did so only when it

@@ -5,6 +5,7 @@ the rest are built here."""
 import hashlib
 import os
 import sqlite3
+import time
 import zipfile
 
 import pytest
@@ -47,6 +48,14 @@ def test_rtf_unicode_escapes_skip_their_fallback_and_hidden_groups_stay_hidden(t
     assert doc.markdown.split("\n\n")[1] == "**bold** \\{x\\}" or doc.markdown.split("\n\n")[1] == "**bold** {x}"
     assert vm.modes_for(str(rtf)) == ["document", "text", "hex"]       # RTF is text underneath
     assert vm.opens_in_viewer(str(rtf), "viewer")                      # so Enter keeps it in the viewer
+
+
+def test_a_small_rtf_full_of_font_switches_opens_at_once(tmp_path):
+    rtf = tmp_path / "a.rtf"
+    rtf.write_bytes(b"{\\rtf1" + b"\\f1" * 16000 + b" hello}")            # 48 KB: 15 seconds with the whole program frozen before
+    start = time.perf_counter()
+    assert od.read_document(str(rtf)).plain == "hello"
+    assert time.perf_counter() - start < 3
 
 
 def test_a_presentation_gives_each_slide_with_title_bullets_tables_and_notes():
