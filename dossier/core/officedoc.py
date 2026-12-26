@@ -10,6 +10,7 @@ Qt-free; the viewer draws the result. OpenDocument text, RTF, PowerPoint and EPU
 """
 from __future__ import annotations
 
+import os
 import re
 import struct
 import zipfile
@@ -23,6 +24,8 @@ DOC_EXTENSIONS = (".doc", ".dot")
 DOCX_EXTENSIONS = (".docx", ".docm", ".dotx", ".dotm")
 MAX_STREAM = 256 * 1024 * 1024        # a stream bigger than this is not read into memory
 MAX_XML = 64 * 1024 * 1024            # word/document.xml unpacked: a zip bomb stops here
+MAX_DEPTH = 100                       # XML elements inside each other; the readers go over an inner one once per level
+MAX_PADDED = 100_000                  # cells of a table with its short rows filled up; past this the viewer shows plain text anyway
 
 ENDOFCHAIN = 0xFFFFFFFE
 FREESECT = 0xFFFFFFFF
@@ -95,6 +98,32 @@ def read_document(path: str) -> Document:
     raise DocumentError("This is not a document Dossier can read inside, whatever its name says")
 
 
+class OfficeZip(zipfile.ZipFile):
+    """The zip a document is, held to what a file of its size can honestly hold. Each part counts every time it is read: a crafted
+    file of a few KB unpacks 1000 to 1, or names one part as a thousand sheets. A real table of single digits packs 185 to 1."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__(path)
+        size = os.path.getsize(path)
+        self._bytes_left = max(8 * 1024 * 1024, 250 * size)
+        self._tags_left = max(2_000_000, 12 * size)           # memory goes to elements, about 100 bytes each however short
+
+    def open(self, name, *args, **kwargs):
+        self._bytes_left -= (name if isinstance(name, zipfile.ZipInfo) else self.getinfo(name)).file_size
+        if self._bytes_left < 0:
+            raise DocumentError("The document is too big to show")
+        return super().open(name, *args, **kwargs)
+
+    def count_tags(self, f) -> None:
+        """Count the tags of the open part ``f`` before it is parsed, and go back to its start."""
+        f.seek(0)
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            self._tags_left -= chunk.count(b"<")
+            if self._tags_left < 0:
+                raise DocumentError("The document is too big to show")
+        f.seek(0)
+
+
 # The Office 97 container (Compound File Binary) ---------------------------------------------------------------------------------
 class Compound:
     """The streams at the top of an Office 97 container file, read on demand. Damaged chains and loops are errors, never hangs."""
@@ -121,12 +150,13 @@ class Compound:
             self.wide_sizes = struct.unpack_from("<H", header, 26)[0] >= 4
             fat_sectors = [s for s in struct.unpack_from("<109I", header, 76) if s < ENDOFCHAIN]
             per = self.sector // 4 - 1
+            sectors = self._size // self.sector               # no table can name more sectors than the file has
             s, seen = first_difat, 0
-            while s < ENDOFCHAIN and seen <= n_difat:
+            while s < ENDOFCHAIN and seen <= min(n_difat, sectors):
                 ids = struct.unpack("<%dI" % (per + 1), self._sector(s))
                 fat_sectors.extend(x for x in ids[:per] if x < ENDOFCHAIN)
                 s, seen = ids[per], seen + 1
-            fat_sectors = fat_sectors[:n_fat] if n_fat else fat_sectors
+            fat_sectors = fat_sectors[:min(n_fat or sectors, sectors)]
             self.fat = []
             for s in fat_sectors:
                 self.fat.extend(struct.unpack("<%dI" % (self.sector // 4), self._sector(s)))
@@ -273,6 +303,8 @@ def _word97_text(wd: bytes, table: bytes) -> str:
         raise DocumentError("The Word document's text table is missing")
     n = (len(plc) - 4) // 12
     cps = struct.unpack_from("<%dI" % (n + 1), plc, 0)
+    if list(cps) != sorted(cps):                                 # pieces that overlap: a small file could name its text a thousand times
+        raise DocumentError("The Word document's text table is damaged")
     parts = []
     for k in range(n):
         start, end = cps[k], min(cps[k + 1], ccp_text)
@@ -345,20 +377,27 @@ def unsafe_xml(head: bytes) -> bool:
     return b"<!ENTITY" in head or bool(_INTERNAL_SUBSET.search(head))
 
 
-def _xml(z: zipfile.ZipFile, name: str) -> Optional[ET.Element]:
+def _xml(z: OfficeZip, name: str) -> Optional[ET.Element]:
     try:
         info = z.getinfo(name)
     except KeyError:
         return None
     if info.file_size > MAX_XML:
         raise DocumentError("The document is too big to show")
-    data = z.read(info)
-    if unsafe_xml(data[:PROLOG]):
-        raise DocumentError("The document defines its own XML entities, which no office program writes; not read")
-    try:
-        return ET.fromstring(data)
-    except ET.ParseError as e:
-        raise DocumentError("The document's text is damaged") from e
+    with z.open(info) as f:
+        if unsafe_xml(f.read(PROLOG)):
+            raise DocumentError("The document defines its own XML entities, which no office program writes; not read")
+        z.count_tags(f)
+        try:
+            root = ET.parse(f).getroot()
+        except ET.ParseError as e:
+            raise DocumentError("The document's text is damaged") from e
+    level, depth = [root], 0
+    while level:
+        level, depth = [child for el in level for child in el], depth + 1
+        if depth > MAX_DEPTH:
+            raise DocumentError("The document is nested too deep to show")
+    return root
 
 
 def _styles(styles: Optional[ET.Element]) -> tuple:
@@ -446,9 +485,10 @@ def md_table(rows_md: list) -> str:
     if not rows_md:
         return ""
     width = max(len(r) for r in rows_md) or 1
+    fill = width * len(rows_md) <= MAX_PADDED
     lines = []
     for i, row in enumerate(rows_md):
-        row = [c.replace("\\\n", " ").replace("\n", " ") for c in row] + [""] * (width - len(row))
+        row = [c.replace("\\\n", " ").replace("\n", " ") for c in row] + [""] * (width - len(row) if fill else 0)
         lines.append("| " + " | ".join(row) + " |")
         if i == 0:
             lines.append("|" + " --- |" * width)
@@ -463,12 +503,16 @@ def _paragraph(p: ET.Element) -> tuple:
 def merge_segments(segments: list) -> list:
     """Neighbouring (text, bold, italic) pieces with the same emphasis joined, so ``**a****b**`` becomes ``**ab**``."""
     merged: list = []
-    for text, bold, italic in segments:
-        if merged and merged[-1][1:] == (bold, italic) and "\n" not in text and "\n" not in merged[-1][0]:
-            merged[-1] = (merged[-1][0] + text, bold, italic)
-        else:
-            merged.append((text, bold, italic))
-    return merged
+    pieces: list = []                                       # the texts of merged[-1], joined once: adding one by one is slow
+    for text, bold, italic in segments + [("\n", False, False)]:      # the extra line break closes the last one
+        if pieces and merged[-1][1:] == (bold, italic) and "\n" not in text and "\n" not in pieces[-1]:
+            pieces.append(text)
+            continue
+        if len(pieces) > 1:
+            merged[-1] = ("".join(pieces), *merged[-1][1:])
+        merged.append((text, bold, italic))
+        pieces = [text]
+    return merged[:-1]
 
 
 def render_segments(segments: list) -> tuple:
@@ -543,7 +587,7 @@ def join_markdown(blocks: list) -> str:
 def docx_text(path: str) -> tuple:
     """(markdown, plain) of a .docx."""
     try:
-        with zipfile.ZipFile(path) as z:
+        with OfficeZip(path) as z:
             doc = _xml(z, "word/document.xml")
             if doc is None:
                 raise DocumentError("This zip file is not a Word document")

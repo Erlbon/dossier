@@ -112,3 +112,23 @@ def test_a_zip_that_is_no_docx_and_a_hostile_one_are_errors(tmp_path):
     (tmp_path / "broken.docx").write_bytes(b"PK\x03\x04" + b"\x00" * 100)
     with pytest.raises(od.DocumentError):
         od.read_document(str(tmp_path / "broken.docx"))
+
+
+@pytest.mark.parametrize("body, words", [
+    ("<a/>" * 2_100_000, "too big"),                                                   # 8 KB that became 200 MB and more
+    ("<w:p>" * 200 + "</w:p>" * 200, "nested too deep"),                               # read once per level: minutes
+], ids=["elements", "nesting"])
+def test_a_tiny_docx_that_unpacks_to_a_huge_one_is_refused(tmp_path, body, words):
+    path = tmp_path / "a.docx"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", f"<w:document {W}><w:body>{body}</w:body></w:document>")
+    with pytest.raises(od.DocumentError, match=words):
+        od.read_document(str(path))
+
+
+def test_a_long_docx_of_nearly_equal_rows_is_still_shown(tmp_path):
+    row = '<w:tr>' + ('<w:tc><w:tcPr><w:tcW w:w="1500" w:type="dxa"/></w:tcPr>' + para("0") + '</w:tc>') * 5 + '</w:tr>'
+    path = tmp_path / "a.docx"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", f"<w:document {W}><w:body><w:tbl>{row * 3000}</w:tbl></w:body></w:document>")
+    assert od.read_document(str(path)).plain == "\n".join(["0\t0\t0\t0\t0"] * 3000)
