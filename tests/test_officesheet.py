@@ -141,3 +141,14 @@ def test_a_tiny_workbook_cannot_fill_the_memory_through_its_tabs(tmp_path, monke
             z.writestr(name, text)
     with pytest.raises(DocumentError, match="too big"):
         osh.read_workbook(path)
+
+
+def test_very_long_texts_and_too_many_tabs_do_not_fill_the_memory(tmp_path, monkeypatch):
+    cells = "".join(f'<row r="{r}"><c r="A{r}" t="s"><v>0</v></c></row>' for r in range(1, 101)) + '<row r="101"><c r="A101"><v>7</v></c></row>'
+    path = make_xlsx(tmp_path / "long.xlsx", [("A", cells), ("B", cells)], [f"<si><t>{'x' * 40_000}</t></si>"])
+    monkeypatch.setattr(osh, "MAX_PLACES", 100_000)                    # room for 12 texts of 40,000 characters
+    for sheet, texts in zip(osh.read_workbook(path).sheets, (12, 0)):
+        assert [len(r[0]) for r in sheet.rows] == [osh.MAX_TEXT] * texts + [0] * (100 - texts) + [1] and sheet.cut
+    monkeypatch.setattr(osh, "MAX_SHEETS", 1)
+    with pytest.raises(DocumentError, match="too many sheets"):
+        osh.read_workbook(path)

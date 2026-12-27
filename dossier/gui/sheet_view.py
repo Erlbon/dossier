@@ -147,7 +147,7 @@ class SheetPage(QWidget):
         fm = self.table.fontMetrics()
         rows = self.model.rows[:200]
         for c in range(self.model.width):
-            widest = max((fm.horizontalAdvance(r[c]) for r in rows if c < len(r) and r[c]), default=0)
+            widest = max((fm.horizontalAdvance(r[c][:300]) for r in rows if c < len(r) and r[c]), default=0)
             self.table.setColumnWidth(c, max(60, min(widest + 18, 480)))
 
     def place(self) -> str:

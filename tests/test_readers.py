@@ -10,7 +10,7 @@ import zipfile
 
 import pytest
 
-from dossier.core import datatables, officedoc as od, officesheet as osh, torrent, viewmodes as vm
+from dossier.core import datatables, officedoc as od, officesheet as osh, textdocs, torrent, viewmodes as vm
 from dossier.core.officedoc import DocumentError
 
 DATA = os.path.join(os.path.dirname(__file__), "data")
@@ -56,6 +56,15 @@ def test_a_small_rtf_full_of_font_switches_opens_at_once(tmp_path):
     start = time.perf_counter()
     assert od.read_document(str(rtf)).plain == "hello"
     assert time.perf_counter() - start < 3
+
+
+def test_an_rtf_of_too_many_pieces_is_refused(tmp_path, monkeypatch):
+    rtf = tmp_path / "a.rtf"
+    rtf.write_bytes(b"{\\rtf1 " + b"\\b x\\b0 y" * 60 + b"}")
+    assert od.read_document(str(rtf)).plain == "xy" * 60
+    monkeypatch.setattr(textdocs, "MAX_PIECES", 100)
+    with pytest.raises(DocumentError, match="too big"):
+        od.read_document(str(rtf))
 
 
 def test_a_presentation_gives_each_slide_with_title_bullets_tables_and_notes():
@@ -127,6 +136,7 @@ def test_xml_that_defines_entities_is_refused_but_a_plain_doctype_is_not():
     assert od.unsafe_xml(b'<!DOCTYPE x [ ]><x/>')
     assert not od.unsafe_xml(b'<!DOCTYPE ncx PUBLIC "-//NISO//DTD ncx 2005-1//EN" "http://x/ncx.dtd"><ncx/>')
     assert not od.unsafe_xml(b"<!DOCTYPE html><html/>")
+    assert not od.unsafe_xml(b"<!DOCTYPE html><a>[1]</a>") and od.unsafe_xml(b"<a>[1]</a><!DOCTYPE x SYSTEM 'y' [")
 
 
 # tables -----------------------------------------------------------------------------------------------------------------------------

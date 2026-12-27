@@ -448,9 +448,9 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
                 return
             doc, size, binary, _props = job.result
             self._chapters, self._chapter = doc.chapters, 0
-            self._show_text(doc.markdown, doc.plain, path)
+            cut = self._show_text(doc.markdown, doc.plain, path)
             count = f", {len(doc.chapters)} chapters" if len(doc.chapters) > 1 else ""
-            self._pinned = (f"{doc.kind}, {human_size(size)}{count}: the text only, without pictures or layout"
+            self._pinned = (f"{doc.kind}, {human_size(size)}{count}: the text only, without pictures or layout{cut}"
                             + (". Enter in the panel opens it in its own program" if binary else ""))
             self.status.setText(self._pinned)
             self._arrange_pill()
@@ -458,21 +458,25 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
 
         self._job = self._runner.submit("Document", work, on_done=finished)
 
-    def _show_text(self, markdown: Optional[str], plain: str, path: str) -> None:
-        """A document's (or a chapter's) text on the Markdown page: rendered when it is small enough, else as plain text."""
-        if markdown is not None and not markdownsafe.too_big(len(markdown.encode("utf-8"))):
+    def _show_text(self, markdown: Optional[str], plain: str, path: str) -> str:
+        """A document's (or a chapter's) text on the Markdown page: rendered when it is small enough, else as plain text. Returns
+        what the status line has to add: that only the first part is shown, or nothing."""
+        cut = False
+        if markdown is not None and not markdownsafe.slow_to_render(markdown):
             self.markdown.set_markdown(markdown, os.path.dirname(path))
         else:
-            self.markdown.show_notice(plain)
+            text, cut = markdownsafe.plain_page(plain)
+            self.markdown.show_notice(text)
         self.markdown.moveCursor(self.markdown.textCursor().MoveOperation.Start)
+        return ". Too long to show whole: this is the first part" if cut else ""
 
     def show_chapter(self, i: int) -> None:
         if self.mode != "document" or not 0 <= i < len(self._chapters):
             return
         self._chapter = i
         ch = self._chapters[i]
-        self._show_text(ch.markdown, ch.plain, self.paths[self.index])
-        self.status.setText(ch.title)
+        cut = self._show_text(ch.markdown, ch.plain, self.paths[self.index])
+        self.status.setText(ch.title + cut)
         self._update_status()
 
     def step_chapter(self, delta: int) -> None:
@@ -543,7 +547,8 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
             cut = [s.name for s in book.sheets if s.cut]
             sheets = f", {len(book.sheets)} sheets" if len(book.sheets) > 1 else ""
             self._pinned = (f"{book.kind}, {human_size(size)}{sheets}: the values only"
-                            + (f". Cut at {officesheet.MAX_ROWS:,} rows and {officesheet.MAX_COLS} columns: {', '.join(cut)}" if cut else "")
+                            + (f". Cut at {officesheet.MAX_ROWS:,} rows and {officesheet.MAX_COLS} columns, "
+                               f"or for very long texts: {', '.join(cut)}" if cut else "")
                             + (". Enter in the panel opens it in its own program" if binary else ""))
             self.status.setText(self._pinned)
             self._update_status()
