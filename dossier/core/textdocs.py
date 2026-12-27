@@ -16,7 +16,7 @@ from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
 from .officedoc import (MAX_XML, Chapter, Document, DocumentError, OfficeZip, _xml, block, join_markdown, md_table,
-                        render_segments)
+                        outermost, render_segments)
 
 # OpenDocument text ---------------------------------------------------------------------------------------------------------------
 OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
@@ -42,10 +42,11 @@ def _odt_emphasis(*roots: Optional[ET.Element]) -> dict:
     return out
 
 
-def _odt_segments(el: ET.Element, emphasis: dict, bold: bool = False, italic: bool = False) -> list:
+def _odt_segments(el: ET.Element, emphasis: dict, bold: bool = False, italic: bool = False,
+                  out: Optional[list] = None) -> list:
+    out = [] if out is None else out
     b, i = emphasis.get(el.get(TEXT + "style-name", ""), (False, False))
     bold, italic = bold or b, italic or i
-    out = []
     if el.text:
         out.append((el.text, bold, italic))
     for child in el:
@@ -58,7 +59,7 @@ def _odt_segments(el: ET.Element, emphasis: dict, bold: bool = False, italic: bo
         elif child.tag == TEXT + "line-break":
             out.append(("\n", False, False))
         else:
-            out.extend(_odt_segments(child, emphasis, bold, italic))
+            _odt_segments(child, emphasis, bold, italic, out)
         if child.tail:
             out.append((child.tail, bold, italic))
     return out
@@ -78,12 +79,12 @@ def _odt_blocks(parent: ET.Element, emphasis: dict, md: list, plain: list, liste
                 _odt_blocks(item, emphasis, md, plain, listed=True)
         elif el.tag == TABLE + "table":
             rows_md, rows_plain = [], []
-            for row in el.iter(TABLE + "table-row"):
+            for row in outermost(el, TABLE + "table-row"):
                 cells_md, cells_plain = [], []
                 for cell in row:
                     if cell.tag not in (TABLE + "table-cell", TABLE + "covered-table-cell"):
                         continue
-                    parts = [render_segments(_odt_segments(p, emphasis)) for p in cell.iter() if p.tag in (TEXT + "p", TEXT + "h")]
+                    parts = [render_segments(_odt_segments(p, emphasis)) for p in outermost(cell, TEXT + "p", TEXT + "h")]
                     cells_md.append(" ".join(m for m, _ in parts if m))
                     cells_plain.append(" ".join(t for _, t in parts if t))
                 rows_md.append(cells_md)
@@ -127,6 +128,7 @@ _RTF_SKIP = {b"fonttbl", b"colortbl", b"stylesheet", b"info", b"pict", b"object"
 _RTF_SYMBOLS = {b"emdash": "\u2014", b"endash": "\u2013", b"bullet": "\u2022", b"lquote": "\u2018", b"rquote": "\u2019",
                 b"ldblquote": "\u201c", b"rdblquote": "\u201d", b"emspace": " ", b"enspace": " ", b"qmspace": " "}
 MAX_RTF = 64 * 1024 * 1024
+MAX_PIECES = 2_000_000                                     # pieces of text and paragraphs: a hundred bytes of memory or more each
 # At most 20 control words between the two (Word writes two or three): without a limit a file full of \f1 takes minutes
 _RTF_FONT = re.compile(rb"\\f(\d+)(?:\\[a-z]+-?\d* ?){0,20}?\\fcharset(\d+)")
 # \fcharset -> code page (Word writes Greek, Cyrillic and the rest as bytes in the font's own code page, not as \uN)
@@ -162,6 +164,7 @@ def rtf_document(path: str) -> Document:
     skip, bold, italic, uc = False, False, False, 1
     pending_skip = 0                                       # fallback characters still to drop after a \uN
     first_in_group = False
+    left = MAX_PIECES
     hexbuf = bytearray()                                   # \'hh bytes in a row, decoded together (a double-byte code page)
 
     def flush_hex() -> None:
@@ -169,6 +172,12 @@ def rtf_document(path: str) -> Document:
             data_ = bytes(hexbuf)
             hexbuf.clear()
             emit(data_.decode(fonts.get(font, ansi), "replace"))
+
+    def count_piece() -> None:
+        nonlocal left
+        left -= 1
+        if left < 0:
+            raise DocumentError("The document is too big to show")
 
     def emit(text: str) -> None:
         nonlocal pending_skip
@@ -179,11 +188,13 @@ def rtf_document(path: str) -> Document:
             text, pending_skip = text[drop:], pending_skip - drop
             if not text:
                 return
+        count_piece()
         current.append((text, bold, italic))
 
     def new_paragraph() -> None:
         nonlocal current
         if not skip:
+            count_piece()
             paragraphs.append(current)
             current = []
 
@@ -297,7 +308,7 @@ def _a_paragraph(p: ET.Element) -> tuple:
 def _slide_blocks(root: ET.Element, md: list, plain: list, bullets: bool = True) -> str:
     """The text of a slide's shapes in document order; returns the title (empty when the slide has none)."""
     title = ""
-    for sp in root.iter():
+    for sp in outermost(root, P + "sp", A + "tbl"):
         if sp.tag == P + "sp":
             ph = sp.find(f"{P}nvSpPr/{P}nvPr/{P}ph")
             kind = ph.get("type", "body") if ph is not None else ""     # a placeholder without a type is the body
@@ -316,7 +327,7 @@ def _slide_blocks(root: ET.Element, md: list, plain: list, bullets: bool = True)
         elif sp.tag == A + "tbl":
             rows_md, rows_plain = [], []
             for tr in sp.findall(A + "tr"):
-                cells = [[_a_paragraph(p) for p in tc.iter(A + "p")] for tc in tr.findall(A + "tc")]
+                cells = [[_a_paragraph(p) for p in outermost(tc, A + "p")] for tc in tr.findall(A + "tc")]
                 rows_md.append([" ".join(m for m, _ in c if m) for c in cells])
                 rows_plain.append([" ".join(t for _, t in c if t) for c in cells])
             if rows_md:

@@ -331,19 +331,22 @@ def _clean(raw: str) -> str:
     raw = raw.replace("\x07\x07", "\n")
     out = []
     fields: list = []                                       # one entry per open field: True once its result has begun
+    codes = 0                                               # how many of them are still False
     for ch in raw:
         if ch == "\x13":
             fields.append(False)
+            codes += 1
             continue
         if ch == "\x14":
-            if fields:
+            if fields and not fields[-1]:
                 fields[-1] = True
+                codes -= 1
             continue
         if ch == "\x15":
-            if fields:
-                fields.pop()
+            if fields and not fields.pop():
+                codes -= 1
             continue
-        if fields and not all(fields):
+        if codes:
             continue
         if ch in "\r\x0b\x0c":
             out.append("\n")
@@ -368,13 +371,12 @@ _LINE_START = re.compile(r"^(\s*)([-+=>]|\d+[.)])")
 
 
 PROLOG = 64 * 1024
-_INTERNAL_SUBSET = re.compile(rb"<!DOCTYPE[^>\[]*\[")
 
 
 def unsafe_xml(head: bytes) -> bool:
     """XML that defines entities (an internal DOCTYPE subset): the way to a 'billion laughs' bomb. A plain DOCTYPE line, as an
     epub's table of contents has, defines nothing and is fine; expat never fetches an external DTD."""
-    return b"<!ENTITY" in head or bool(_INTERNAL_SUBSET.search(head))
+    return b"<!ENTITY" in head or any(b"<!DOCTYPE" in part.rpartition(b">")[2] for part in head.split(b"[")[:-1])
 
 
 def _xml(z: OfficeZip, name: str) -> Optional[ET.Element]:
@@ -533,12 +535,23 @@ def render_segments(segments: list) -> tuple:
     return "".join(md).strip(), "".join(plain).strip()
 
 
+def outermost(parent: ET.Element, *tags: str):
+    """The elements with one of these tags, in document order, but none inside another: read once per level, a deep nest takes minutes."""
+    todo = list(reversed(parent))
+    while todo:
+        el = todo.pop()
+        if el.tag in tags:
+            yield el
+        else:
+            todo.extend(reversed(el))
+
+
 def _table(tbl: ET.Element) -> tuple:
     rows_md, rows_plain = [], []
     for tr in tbl.findall(W + "tr"):
         cells_md, cells_plain = [], []
         for tc in tr.findall(W + "tc"):
-            parts = [_paragraph(p) for p in tc.iter(W + "p")]
+            parts = [_paragraph(p) for p in outermost(tc, W + "p")]
             cells_md.append(" ".join(m for m, _ in parts if m).replace("\\\n", " ").replace("\n", " "))
             cells_plain.append(" ".join(t for _, t in parts if t).replace("\n", " "))
         rows_md.append(cells_md)

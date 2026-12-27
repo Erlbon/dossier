@@ -3,7 +3,8 @@
 Raw HTML in a Markdown file is shown as text, never as markup: a ``<script>``, a ``<form>`` or an ``<img>`` that points somewhere
 stays a harmless string. (Code blocks and code spans are left alone, so their ``<`` stays a ``<``; the autolink ``<https://...>`` keeps
 working.) Links are limited to ``http``, ``https``, ``mailto`` and paths on this computer; anything else (``javascript:``, ``file:``
-on another host, ``data:``...) is refused. A file over 256 KB is not rendered: it is shown as its source.
+on another host, ``data:``...) is refused. A file over 256 KB is not rendered: it is shown as its source. A document's text is drawn on
+the window's own thread, so what takes Qt many seconds there is kept off the page (``slow_to_render``, ``plain_page``).
 Qt-free; the window draws it.
 """
 from __future__ import annotations
@@ -16,6 +17,11 @@ from urllib.parse import unquote, urlparse
 from .platform import is_full_path
 
 MAX_RENDER = 256 * 1024
+MAX_TABLE = 10_000                                              # the | of its tables: Qt lays out a thousand cells in about 0.1 s
+MAX_PLAIN = 8_000_000
+MAX_LINES = 300_000
+_LONG_WORD = re.compile(r"\S{2000}")                            # Qt's time grows with the square of a word's and a line's length
+_LONG_LINE = re.compile(r"[^\n]{50000}")
 WEB = ("http", "https")
 _FENCE = re.compile(r"^(?P<mark>`{3,}|~{3,})[^\n]*\n.*?^(?P=mark)[ \t]*$", re.S | re.M)
 _SPAN = re.compile(r"(`+)(?:(?!\1).)+?\1", re.S)
@@ -24,6 +30,21 @@ _AUTOLINK = re.compile(r"<((?:https?://|mailto:)[^\s<>]+)>")
 
 def too_big(size: int) -> bool:
     return size > MAX_RENDER
+
+
+def slow_to_render(markdown: str) -> bool:
+    return (too_big(len(markdown.encode("utf-8"))) or markdown.count("|") > MAX_TABLE
+            or _LONG_WORD.search(markdown) is not None)
+
+
+def plain_page(text: str) -> tuple:
+    """``(text, cut)``: at most the first ``MAX_PLAIN`` characters and ``MAX_LINES`` lines, very long words and lines broken up."""
+    lines = text[:MAX_PLAIN].split("\n", MAX_LINES)
+    cut = len(text) > MAX_PLAIN or len(lines) > MAX_LINES
+    page = "\n".join(lines[:MAX_LINES])
+    for long in (_LONG_WORD, _LONG_LINE):
+        page = long.sub(lambda m: m.group() + "\n", page)
+    return page, cut
 
 
 def _escape_plain(text: str) -> str:

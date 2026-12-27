@@ -3,6 +3,7 @@
 import os
 import shutil
 import struct
+import time
 import zipfile
 
 import pytest
@@ -132,3 +133,17 @@ def test_a_long_docx_of_nearly_equal_rows_is_still_shown(tmp_path):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("word/document.xml", f"<w:document {W}><w:body><w:tbl>{row * 3000}</w:tbl></w:body></w:document>")
     assert od.read_document(str(path)).plain == "\n".join(["0\t0\t0\t0\t0"] * 3000)
+
+
+def test_a_text_box_or_table_inside_a_cell_is_read_once(tmp_path):
+    box = "<w:p><w:r><w:t>cell </w:t></w:r><w:r><w:pict><w:txbxContent>" + para("box") + "</w:txbxContent></w:pict></w:r></w:p>"
+    inner = "<w:tbl><w:tr><w:tc>" + para("inner") + "</w:tc></w:tr></w:tbl>"
+    doc = od.read_document(make_docx(tmp_path / "a.docx", f"<w:tbl><w:tr><w:tc>{box}</w:tc><w:tc>{inner}{para('last')}</w:tc></w:tr></w:tbl>"))
+    assert doc.plain == "cell box\tinner last"
+
+
+def test_open_field_codes_hide_their_text_and_do_not_slow_the_reading():
+    assert od._clean("a\x13 IF \x13 PAGE \x147\x15 code\x14shown\x15b\x15c") == "ashownbc"
+    start = time.perf_counter()
+    assert od._clean("\x13\x14" * 100_000 + "a" * 50_000) == "a" * 50_000                 # 19 seconds before: every letter looked at every open field
+    assert time.perf_counter() - start < 3
