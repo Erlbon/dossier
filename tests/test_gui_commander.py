@@ -390,6 +390,13 @@ def test_the_note_is_the_last_row_of_the_list_and_scrolls_with_it(world):
     assert model.rowCount() == model.entry_count() + 1
 
 
+def test_a_note_that_is_slow_to_draw_does_not_hold_up_the_folder(world):
+    win, _d, left, _r, _t = world
+    (left / "README.md").write_text("1. item\n" * 10_000)
+    win.left.refresh()
+    assert win.left.note.toPlainText().startswith("1. item\n1. item")       # its source: rendered, it took 24 seconds
+
+
 def test_a_folder_without_a_note_has_no_note_row(world):
     win, _d, left, _r, _t = world
     (left / "a.txt").write_text("x")

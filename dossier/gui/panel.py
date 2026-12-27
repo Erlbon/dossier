@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QFrame, QListView,
                              QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar, QToolButton,
                              QTableView, QTextBrowser, QVBoxLayout, QWidget)
 
-from ..core import archives, bundles, gitinfo, pathparts, spacemap, zipfs
+from ..core import archives, bundles, gitinfo, markdownsafe, pathparts, spacemap, zipfs
 from ..core.notes import compose_markdown, find_notes
 from ..core.selection import SelectionStore
 from ..core.vfs import Entry, FileSystem
@@ -60,11 +60,15 @@ class NoteView(QTextBrowser):
     HEADING_SCALE = {1: 1.35, 2: 1.2, 3: 1.08}        # the Markdown default (about twice the text) outweighs the file list
 
     def setMarkdown(self, text: str) -> None:
+        if markdownsafe.slow_to_render(text):              # else opening the folder freezes the window
+            self.setPlainText(markdownsafe.plain_page(text)[0])
+            return
         super().setMarkdown(text)
         base = self.font().pointSizeF()
         if base <= 0:
             return
         cursor = QTextCursor(self.document())
+        cursor.beginEditBlock()                            # one layout for all headings, not one for each
         block = self.document().begin()
         while block.isValid():
             level = block.blockFormat().headingLevel()
@@ -76,6 +80,7 @@ class NoteView(QTextBrowser):
                 fmt.setFontPointSize(base * scale)
                 cursor.mergeCharFormat(fmt)
             block = block.next()
+        cursor.endEditBlock()
 
     def fit(self, width: int) -> int:
         self.document().setTextWidth(max(width - 24, 80))

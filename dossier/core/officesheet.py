@@ -28,6 +28,8 @@ ODS_EXTENSIONS = (".ods", ".ots")
 MAX_ROWS = 20000
 MAX_COLS = 256
 MAX_CELLS = 1_000_000
+MAX_SHEETS = 5000
+MAX_TEXT = 32767                                   # characters in one cell: Excel's own limit
 MAX_PLACES = 20_000_000                            # filled and empty places of all sheets together: one far cell makes 5 million
 
 
@@ -169,7 +171,7 @@ class _Grid:
         self.cells: dict = {}
         self.cut = False
         self.budget = budget                       # [cells left for the whole workbook], shared by its sheets
-        self.places = places or [MAX_PLACES]       # [places left for the whole workbook], shared the same way
+        self.places = [MAX_PLACES] if places is None else places       # [places left for the whole workbook], shared the same way
 
     def put(self, row: int, col: int, text: str) -> None:
         if text == "":
@@ -177,6 +179,14 @@ class _Grid:
         if row >= MAX_ROWS or col >= MAX_COLS or self.budget[0] <= 0:
             self.cut = True
             return
+        if len(text) > 1000:                       # a long text takes the room of many places, but leaves half for the sheets themselves
+            room = len(text) // 10
+            if self.places[0] - room < MAX_PLACES // 2:
+                self.cut = True
+                return
+            self.places[0] -= room
+            self.cut = self.cut or len(text) > MAX_TEXT
+            text = text[:MAX_TEXT]
         if (row, col) not in self.cells:
             self.budget[0] -= 1
         self.cells[(row, col)] = text
@@ -253,6 +263,8 @@ def xlsx_sheets(path: str) -> list:
             budget, places = [MAX_CELLS], [MAX_PLACES]
             sheets = []
             for sh in book.iter(S + "sheet"):
+                if len(sheets) >= MAX_SHEETS:
+                    raise DocumentError("The workbook has too many sheets to show")
                 target = targets.get(sh.get(REL + "id", ""))
                 if not target:
                     continue                                  # a chart sheet or a dialog sheet: no cells
@@ -275,13 +287,13 @@ def _xlsx_style_kinds(styles: Optional[ET.Element]) -> list:
     if fmts is not None:
         for f in fmts.findall(S + "numFmt"):
             if f.get("numFmtId", "").isdigit():
-                custom[int(f.get("numFmtId"))] = f.get("formatCode", "")
+                custom[int(f.get("numFmtId"))] = format_kind(f.get("formatCode", ""))
     kinds = []
     xfs = styles.find(S + "cellXfs")
     for xf in (xfs.findall(S + "xf") if xfs is not None else []):
         fid = int(xf.get("numFmtId", "0")) if xf.get("numFmtId", "0").isdigit() else 0
         if fid in custom:
-            kinds.append(format_kind(custom[fid]))
+            kinds.append(custom[fid])
         else:
             kinds.append("date" if fid in DATE_FORMAT_IDS else "percent" if fid in PERCENT_FORMAT_IDS else "")
     return kinds
@@ -469,7 +481,7 @@ def _biff8(data: bytes) -> list:
         elif rid == 0x0022:
             date1904 = struct.unpack_from("<H", body, 0)[0] == 1
         elif rid == 0x041E:
-            formats[struct.unpack_from("<H", body, 0)[0]] = _unicode(body, 2)
+            formats[struct.unpack_from("<H", body, 0)[0]] = format_kind(_unicode(body, 2))
         elif rid == 0x00E0:
             xf_formats.append(struct.unpack_from("<H", body, 2)[0])
         elif rid == 0x00FC:
@@ -488,7 +500,7 @@ def _biff8(data: bytes) -> list:
     kinds = []
     for fid in xf_formats:
         if fid in formats:
-            kinds.append(format_kind(formats[fid]))
+            kinds.append(formats[fid])
         else:
             kinds.append("date" if fid in DATE_FORMAT_IDS else "percent" if fid in PERCENT_FORMAT_IDS else "")
     budget, places = [MAX_CELLS], [MAX_PLACES]
