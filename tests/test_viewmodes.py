@@ -225,6 +225,7 @@ def test_raw_html_becomes_text_but_code_and_autolinks_are_left_alone():
     assert "&lt;script>" in out and "&lt;b>bold" in out and "&lt;i>x" in out
     assert "`<b>in code</b>`" in out and "<div>block</div>" in out and "<https://example.com/x>" in out
     assert ms.escape_html("no html here") == "no html here" and ms.escape_html("") == ""
+    assert ms.escape_html("<http://a><http://a>0<http://a>") == "<http://a><http://a>0<http://a>"
 
 
 def test_links_are_limited_to_the_web_mail_and_paths_on_this_computer(tmp_path):

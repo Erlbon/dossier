@@ -414,9 +414,14 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
         except OSError as e:
             self.status.setText(f"Cannot open {os.path.basename(path)}: {e.strerror or e}")
             return
-        encoding = detect_encoding(data[:65536])
+        text = data.decode(detect_encoding(data[:65536]), "replace").lstrip("\ufeff")
+        if markdownsafe.slow_to_render(text):
+            self.enter_mode("text")
+            self._pinned = "Too much to render as Markdown (a very long table, list or word, or many pictures): shown as text"
+            self.status.setText(self._pinned)
+            return
         self.stack.setCurrentWidget(self.markdown)
-        self.markdown.set_markdown(data.decode(encoding, "replace").lstrip("\ufeff"), os.path.dirname(path))
+        self.markdown.set_markdown(text, os.path.dirname(path))
         self.status.setText(f"Markdown, {human_size(size)}. Links open only to the web, mail and files on this computer")
 
     def _open_document(self, path: str) -> None:
@@ -462,7 +467,8 @@ class TextViewerWindow(PictureActions, FrostSurface, QMainWindow):
         """A document's (or a chapter's) text on the Markdown page: rendered when it is small enough, else as plain text. Returns
         what the status line has to add: that only the first part is shown, or nothing."""
         cut = False
-        if markdown is not None and not markdownsafe.slow_to_render(markdown):
+        if (markdown is not None and not markdownsafe.too_big(len(markdown.encode("utf-8")))
+                and not markdownsafe.slow_to_render(markdown)):
             self.markdown.set_markdown(markdown, os.path.dirname(path))
         else:
             text, cut = markdownsafe.plain_page(plain)
