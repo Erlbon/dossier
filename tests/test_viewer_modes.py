@@ -12,6 +12,7 @@ from PyQt6.QtGui import QGuiApplication, QImage  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
+from dossier.core import markdownsafe  # noqa: E402
 from dossier.gui.viewer import TextViewerWindow  # noqa: E402
 from tests.test_gui_commander import pump, world  # noqa: E402,F401
 from tests.test_viewer import app, settle  # noqa: E402,F401
@@ -313,6 +314,22 @@ def test_a_word_document_shows_its_text_and_a_damaged_one_points_to_hex(viewer, 
     assert bad.mode == "document" and "damaged" in bad.status.text()
 
 
+def test_a_document_that_is_slow_to_draw_is_shown_plain_and_says_when_it_is_cut(viewer, tmp_path, monkeypatch):
+    from tests.test_officedoc import make_docx, para
+    word = viewer([make_docx(tmp_path / "word.docx", para("a" * 5000))])        # Qt's time grows with the square of a word's length
+    wait(lambda: "Word document" in word.status.text())
+    assert [len(line) for line in word.markdown.toPlainText().split("\n")] == [2000, 2000, 1000]
+    assert "first part" not in word.status.text()
+    form = "<w:tbl>" + ("<w:tr>" + "<w:tc><w:p/></w:tc>" * 3 + "</w:tr>") * 3000 + "</w:tbl>"
+    table = viewer([make_docx(tmp_path / "table.docx", para("The form") + form)])
+    wait(lambda: "Word document" in table.status.text())
+    assert "The form" in table.markdown.toPlainText() and "<table" not in table.markdown.toHtml()
+    monkeypatch.setattr(markdownsafe, "MAX_PLAIN", 2000)
+    long = viewer([make_docx(tmp_path / "long.docx", para("b" * 5000))])
+    wait(lambda: "this is the first part" in long.status.text())
+    assert long.markdown.toPlainText().strip() == "b" * 2000
+
+
 def test_an_excel_workbook_shows_its_values_in_a_grid_with_a_tab_per_sheet(viewer, tmp_path):
     import os
     import shutil
@@ -444,6 +461,10 @@ def test_a_big_markdown_file_is_shown_as_text_and_find_works_in_the_rendered_vie
     win = viewer([big])
     settle(win)
     assert win.mode == "text" and "too big to render" in win.status.text()
+    for name, text in (("list.md", "- a\n" * 30_000), ("table.md", "a|b\n-|-\n" + "a|b\n" * 30_000), ("word.md", "a" * 200_000)):
+        slow = viewer([md(tmp_path, text, name)])                        # over 20 seconds with the whole program frozen before
+        settle(slow)
+        assert slow.mode == "text" and "Too much to render" in slow.status.text()
     small = viewer([md(tmp_path, "# Head\n\nfind the Needle here\n\nanother needle\n", "s.md")])
     small.find_edit.setText("needle")
     small.find(forward=True)

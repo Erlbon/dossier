@@ -2,13 +2,35 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-27#02 -- Markdown files that froze Dossier
+
+- **Markdown:** a file of under 256 KB with thousands of table rows, list items or pictures, or a very long word, could freeze Dossier for up
+  to minutes while it was drawn. The viewer and folder notes now show such a file as plain text, and the preview in the notepad says that
+  there is too much to show. The same goes for documents.
+- **Folder notes** with many headings are drawn much faster. Before, 16,000 headings froze the folder for two minutes.
+- **Links in angle brackets:** a number between two such links could come out garbled.
+
+## 2026-12-27#01 -- More documents that froze Dossier
+
+- **Specially made documents:** several Word, Excel, PowerPoint, OpenDocument and RTF files still got past the limits of the last build, some
+  of them only a few KB. They kept the viewer busy for over a minute or froze the whole program. They now open within seconds, or Dossier
+  says that they are too big to show.
+- **Long tables:** a Word form with thousands of rows froze Dossier for several seconds. A document whose tables have thousands of cells is
+  now shown as plain text.
+- **Very long texts:** the viewer shows the first 8 million characters or 300,000 lines of a document, and says so when there is more. A word
+  of over 2,000 characters, or a line of over 50,000, is broken into several lines. In a spreadsheet, a cell shows at most 32,767 characters,
+  which is Excel's own limit.
+- **Text boxes and tables inside a table cell** are no longer shown an extra time. A text box that Word saved in two versions still shows
+  twice, as it does outside a table.
+- **Still slow:** a specially made document can still freeze Dossier for a few seconds and use several hundred MB.
+
 ## 2026-12-26#01 -- Small documents that froze Dossier or filled the memory
 
 - **RTF:** a small, specially made RTF file could freeze the whole program for minutes. It now opens at once.
 - **Word, Excel, PowerPoint, OpenDocument and EPUB:** a tiny, specially made file could use gigabytes of memory or take minutes. Dossier now
   says that such a document is too big to show, nested too deep or damaged, or shows the first part of it.
-- **Still slow:** a specially made Word file or book just under the new limits can take up to a minute or several hundred MB. The window
-  does not freeze, but that viewer reads no other file until it is done.
+- **Still slow:** a specially made Word file or book just under the new limits can take up to a minute and up to 1.6 GB, and the
+  whole program can freeze while the text is drawn.
 
 ## 2026-12-25#01 -- Roda knows which folder you are in
 
