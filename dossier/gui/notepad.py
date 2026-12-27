@@ -402,6 +402,10 @@ class NotepadWindow(FrostSurface, QMainWindow):
         if markdownsafe.too_big(len(text.encode("utf-8"))):
             self.preview.show_notice("This text is too big to show as Markdown (the limit is 256 KB). The source is still editable.")
             return
+        if markdownsafe.slow_to_render(text):
+            self.preview.show_notice("This text has too much to show as Markdown (a very long table, list or word, or many pictures). "
+                                     "The source is still editable.")
+            return
         self.preview.set_markdown(text, os.path.dirname(self.doc.path), keep_position=True)
 
     def _sync_preview(self, *_a) -> None:

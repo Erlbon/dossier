@@ -2,13 +2,21 @@
 
 Build numbers have the form `YYYY-MM-DD#NN`, as in the Redactor apps. Each check-in that changes real code runs `python bump_version.py` and adds a section here.
 
+## 2026-12-27#02 -- Markdown files that froze Dossier
+
+- **Markdown:** a file of under 256 KB with thousands of table rows, list items or pictures, or a very long word, could freeze Dossier for up
+  to minutes while it was drawn. The viewer and folder notes now show such a file as plain text, and the preview in the notepad says that
+  there is too much to show. The same goes for documents.
+- **Folder notes** with many headings are drawn much faster. Before, 16,000 headings froze the folder for two minutes.
+- **Links in angle brackets:** a number between two such links could come out garbled.
+
 ## 2026-12-27#01 -- More documents that froze Dossier
 
 - **Specially made documents:** several Word, Excel, PowerPoint, OpenDocument and RTF files still got past the limits of the last build, some
   of them only a few KB. They kept the viewer busy for over a minute or froze the whole program. They now open within seconds, or Dossier
   says that they are too big to show.
-- **Long tables:** a Word form with thousands of rows froze Dossier for several seconds. A document whose tables have about 10,000 cells or
-  more is now shown as plain text.
+- **Long tables:** a Word form with thousands of rows froze Dossier for several seconds. A document whose tables have thousands of cells is
+  now shown as plain text.
 - **Very long texts:** the viewer shows the first 8 million characters or 300,000 lines of a document, and says so when there is more. A word
   of over 2,000 characters, or a line of over 50,000, is broken into several lines. In a spreadsheet, a cell shows at most 32,767 characters,
   which is Excel's own limit.

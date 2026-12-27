@@ -3,8 +3,8 @@
 Raw HTML in a Markdown file is shown as text, never as markup: a ``<script>``, a ``<form>`` or an ``<img>`` that points somewhere
 stays a harmless string. (Code blocks and code spans are left alone, so their ``<`` stays a ``<``; the autolink ``<https://...>`` keeps
 working.) Links are limited to ``http``, ``https``, ``mailto`` and paths on this computer; anything else (``javascript:``, ``file:``
-on another host, ``data:``...) is refused. A file over 256 KB is not rendered: it is shown as its source. A document's text is drawn on
-the window's own thread, so what takes Qt many seconds there is kept off the page (``slow_to_render``, ``plain_page``).
+on another host, ``data:``...) is refused. A file over 256 KB is not rendered: it is shown as its source. Text is drawn on the window's
+own thread, so what takes Qt many seconds there is kept off the page (``slow_to_render``, ``plain_page``).
 Qt-free; the window draws it.
 """
 from __future__ import annotations
@@ -17,7 +17,10 @@ from urllib.parse import unquote, urlparse
 from .platform import is_full_path
 
 MAX_RENDER = 256 * 1024
-MAX_TABLE = 10_000                                              # the | of its tables: Qt lays out a thousand cells in about 0.1 s
+MAX_PARTS = 10_000                                              # table cells and rows, list items (4 each), pictures (20 each): 2 to 3 s in Qt
+_TABLE_ROW = re.compile(r"^[^\n|]*\|", re.M)
+_LIST_ITEM = re.compile(r"^[ \t>]*(?:[-+*]|\d{1,9}[.)])[ \t]", re.M)
+_HELD = re.compile(r"\x00(\d+)\x00")
 MAX_PLAIN = 8_000_000
 MAX_LINES = 300_000
 _LONG_WORD = re.compile(r"\S{2000}")                            # Qt's time grows with the square of a word's and a line's length
@@ -33,8 +36,9 @@ def too_big(size: int) -> bool:
 
 
 def slow_to_render(markdown: str) -> bool:
-    return (too_big(len(markdown.encode("utf-8"))) or markdown.count("|") > MAX_TABLE
-            or _LONG_WORD.search(markdown) is not None)
+    parts = (markdown.count("|") + len(_TABLE_ROW.findall(markdown)) + 4 * len(_LIST_ITEM.findall(markdown))
+             + 20 * markdown.count("!["))
+    return parts > MAX_PARTS or _LONG_WORD.search(markdown) is not None
 
 
 def plain_page(text: str) -> tuple:
@@ -48,17 +52,13 @@ def plain_page(text: str) -> tuple:
 
 
 def _escape_plain(text: str) -> str:
-    keep = {}
+    keep = []
 
     def hold(m: "re.Match") -> str:
-        key = f"\x00{len(keep)}\x00"
-        keep[key] = m.group(0)
-        return key
-    text = _AUTOLINK.sub(hold, text)
-    text = text.replace("<", "&lt;")
-    for key, original in keep.items():
-        text = text.replace(key, original)
-    return text
+        keep.append(m.group(0))
+        return f"\x00{len(keep) - 1}\x00"
+    text = _AUTOLINK.sub(hold, text.replace("\x00", "\ufffd"))
+    return _HELD.sub(lambda m: keep[int(m.group(1))], text.replace("<", "&lt;"))
 
 
 def escape_html(markdown: str) -> str:

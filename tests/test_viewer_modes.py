@@ -461,6 +461,10 @@ def test_a_big_markdown_file_is_shown_as_text_and_find_works_in_the_rendered_vie
     win = viewer([big])
     settle(win)
     assert win.mode == "text" and "too big to render" in win.status.text()
+    for name, text in (("list.md", "- a\n" * 30_000), ("table.md", "a|b\n-|-\n" + "a|b\n" * 30_000), ("word.md", "a" * 200_000)):
+        slow = viewer([md(tmp_path, text, name)])                        # over 20 seconds with the whole program frozen before
+        settle(slow)
+        assert slow.mode == "text" and "Too much to render" in slow.status.text()
     small = viewer([md(tmp_path, "# Head\n\nfind the Needle here\n\nanother needle\n", "s.md")])
     small.find_edit.setText("needle")
     small.find(forward=True)
